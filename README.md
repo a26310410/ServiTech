@@ -31,7 +31,7 @@ al Diseño de proyecto entregados en parciales anteriores.
    ```java
    private static final String URL = "jdbc:mysql://localhost:3306/servitech_taller?...";
    private static final String USUARIO = "root";
-   private static final String PASSWORD = "root"; // <-- tu password real
+   private static final String PASSWORD = ""; // <-- tu password real
    ```
 
 ### Usuarios de prueba (ya incluidos en el script)
