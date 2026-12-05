@@ -143,6 +143,9 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         JButton btnGuardar = new JButton("Guardar diagnostico", IconUtil.icono("guardar.png"));
         btnGuardar.setBackground(new Color(0x27AE60));
         btnGuardar.setForeground(Color.WHITE);
+        btnGuardar.setOpaque(true);
+        btnGuardar.setBorderPainted(false);
+        btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGuardar.addActionListener(e -> guardarDiagnostico());
         JButton btnImprimir = new JButton("Imprimir orden interna");
         btnImprimir.addActionListener(e -> JOptionPane.showMessageDialog(this,

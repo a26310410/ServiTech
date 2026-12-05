@@ -97,10 +97,17 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         JButton btnAutorizar = new JButton("Autorizar reparacion");
         btnAutorizar.setBackground(new Color(0x27AE60));
         btnAutorizar.setForeground(Color.WHITE);
+        btnAutorizar.setOpaque(true);
+        btnAutorizar.setBorderPainted(false);
+        btnAutorizar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnAutorizar.addActionListener(e -> autorizarORechazar(true));
         JButton btnRechazar = new JButton("Rechazar (cobrar cuota)");
         btnRechazar.setBackground(new Color(0xE05252));
         btnRechazar.setForeground(Color.WHITE);
+        btnRechazar.setOpaque(true);
+        btnRechazar.setBorderPainted(false);
+        btnRechazar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        
         btnRechazar.addActionListener(e -> autorizarORechazar(false));
         JPanel botonesAutorizacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
         botonesAutorizacion.add(btnAutorizar);

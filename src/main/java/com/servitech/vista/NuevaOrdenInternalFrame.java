@@ -117,6 +117,9 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         JButton btnGenerar = new JButton("<html>Generar folio y<br>comprobante</html>", IconUtil.icono("guardar.png"));
         btnGenerar.setBackground(new Color(0x27AE60));
         btnGenerar.setForeground(Color.WHITE);
+        btnGenerar.setOpaque(true);
+        btnGenerar.setBorderPainted(false);
+        btnGenerar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGenerar.addActionListener(e -> generarOrden());
         JButton btnCancelar = new JButton("Cancelar");
         btnCancelar.addActionListener(e -> limpiar());

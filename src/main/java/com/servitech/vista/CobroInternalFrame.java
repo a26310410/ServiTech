@@ -92,6 +92,9 @@ public class CobroInternalFrame extends JInternalFrame {
         JButton btnRegistrar = new JButton("Registrar pago y generar recibo", IconUtil.icono("cobro.png"));
         btnRegistrar.setBackground(new Color(0x27AE60));
         btnRegistrar.setForeground(Color.WHITE);
+        btnRegistrar.setOpaque(true);
+        btnRegistrar.setBorderPainted(false);
+        btnRegistrar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnRegistrar.addActionListener(e -> registrarPago());
         add(btnRegistrar, BorderLayout.SOUTH);
         add(derecha, BorderLayout.EAST);
