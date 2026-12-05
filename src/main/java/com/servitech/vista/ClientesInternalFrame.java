@@ -1,0 +1,211 @@
+package com.servitech.vista;
+
+import com.servitech.controlador.ClienteController;
+import com.servitech.modelo.Cliente;
+import com.servitech.util.Formato;
+import com.servitech.util.IconUtil;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
+/**
+ * 3.3 Clientes - Registro y consulta.
+ * CRUD completo de clientes: registrar, consultar/buscar, editar y eliminar
+ * (RQF01-RQF03), con tabla de resultados y formulario lateral de captura.
+ */
+public class ClientesInternalFrame extends JInternalFrame {
+
+    private final ClienteController controlador = new ClienteController();
+
+    private final JTextField txtBuscar = new JTextField();
+    private final DefaultTableModel modeloTabla = new DefaultTableModel(
+            new Object[]{"ID", "Nombre completo", "Telefono", "Correo", "Registro"}, 0) {
+        @Override public boolean isCellEditable(int r, int c) { return false; }
+    };
+    private final JTable tabla = new JTable(modeloTabla);
+
+    private final JTextField txtNombre = new JTextField();
+    private final JTextField txtTelefono = new JTextField();
+    private final JTextField txtCorreo = new JTextField();
+
+    private Cliente clienteSeleccionado;
+
+    public ClientesInternalFrame(MainFrame main) {
+        super("Clientes", true, true, true, true);
+        construirInterfaz();
+        cargarTabla(null);
+    }
+
+    private void construirInterfaz() {
+        setSize(880, 500);
+        setLayout(new BorderLayout(10, 10));
+        ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        Image icono = IconUtil.imagen("app_icon_32.png");
+        if (icono != null) setFrameIcon(new ImageIcon(icono));
+
+        // --- Barra de busqueda ---
+        JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
+        panelBusqueda.add(new JLabel("Buscar por nombre o telefono:"), BorderLayout.WEST);
+        panelBusqueda.add(txtBuscar, BorderLayout.CENTER);
+        JButton btnBuscar = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        btnBuscar.addActionListener(e -> cargarTabla(txtBuscar.getText()));
+        panelBusqueda.add(btnBuscar, BorderLayout.EAST);
+
+        // Evento de teclado: Enter en el campo de busqueda ejecuta la busqueda
+        txtBuscar.addKeyListener(new KeyAdapter() {
+            @Override public void keyReleased(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) cargarTabla(txtBuscar.getText());
+            }
+        });
+
+        add(panelBusqueda, BorderLayout.NORTH);
+
+        // --- Tabla de clientes ---
+        tabla.setRowHeight(22);
+        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        // Evento de mouse: doble clic sobre una fila carga el cliente en el formulario para editarlo
+        tabla.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) cargarSeleccionEnFormulario();
+            }
+        });
+        JPanel panelTabla = new JPanel(new BorderLayout());
+        panelTabla.setBorder(BorderFactory.createTitledBorder("Clientes registrados (doble clic para editar)"));
+        panelTabla.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        add(panelTabla, BorderLayout.CENTER);
+
+        // --- Formulario lateral ---
+        JPanel form = new JPanel();
+        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        form.setBorder(BorderFactory.createTitledBorder("Datos del cliente"));
+        form.setPreferredSize(new Dimension(280, 0));
+
+        form.add(campo("Nombre completo", txtNombre));
+        form.add(campo("Telefono", txtTelefono));
+        form.add(campo("Correo electronico", txtCorreo));
+        form.add(Box.createVerticalStrut(10));
+
+        // Evento de teclado: solo permitir digitos, espacios y '+' en telefono
+        txtTelefono.addKeyListener(new KeyAdapter() {
+            @Override public void keyTyped(KeyEvent e) {
+                char c = e.getKeyChar();
+                if (!Character.isDigit(c) && c != '+' && c != ' ' && c != KeyEvent.VK_BACK_SPACE) {
+                    e.consume();
+                }
+            }
+        });
+
+        JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
+        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        JButton btnNuevo = new JButton("Nuevo", IconUtil.icono("agregar.png"));
+        JButton btnGuardar = new JButton("Guardar", IconUtil.icono("guardar.png"));
+        JButton btnEliminar = new JButton("Eliminar", IconUtil.icono("eliminar.png"));
+        btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
+        btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
+        btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
+        btnNuevo.addActionListener(e -> limpiarFormulario());
+        btnGuardar.addActionListener(e -> guardar());
+        btnEliminar.addActionListener(e -> eliminar());
+        panelBotones.add(btnNuevo);
+        panelBotones.add(btnGuardar);
+        panelBotones.add(btnEliminar);
+        form.add(panelBotones);
+
+        add(form, BorderLayout.EAST);
+    }
+
+    private JPanel campo(String etiqueta, JTextField campo) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
+        JLabel l = new JLabel(etiqueta);
+        l.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        campo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
+        campo.setPreferredSize(new Dimension(200, 26));
+        p.add(l, BorderLayout.NORTH);
+        p.add(campo, BorderLayout.CENTER);
+        return p;
+    }
+
+    private void cargarTabla(String filtro) {
+        try {
+            List<Cliente> lista = controlador.buscar(filtro);
+            modeloTabla.setRowCount(0);
+            for (Cliente c : lista) {
+                modeloTabla.addRow(new Object[]{
+                        c.getIdCliente(), c.getNombreCompleto(), c.getTelefono(), c.getCorreo(),
+                        Formato.fecha(c.getFechaRegistro())
+                });
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Error al consultar clientes:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void cargarSeleccionEnFormulario() {
+        int fila = tabla.getSelectedRow();
+        if (fila < 0) return;
+        int id = (int) modeloTabla.getValueAt(fila, 0);
+        try {
+            clienteSeleccionado = new ClienteController().listar().stream()
+                    .filter(c -> c.getIdCliente() == id).findFirst().orElse(null);
+            if (clienteSeleccionado == null) return;
+            txtNombre.setText(clienteSeleccionado.getNombreCompleto());
+            txtTelefono.setText(clienteSeleccionado.getTelefono());
+            txtCorreo.setText(clienteSeleccionado.getCorreo());
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void limpiarFormulario() {
+        clienteSeleccionado = null;
+        txtNombre.setText("");
+        txtTelefono.setText("");
+        txtCorreo.setText("");
+        tabla.clearSelection();
+        txtNombre.requestFocus();
+    }
+
+    private void guardar() {
+        try {
+            Cliente c = (clienteSeleccionado != null) ? clienteSeleccionado : new Cliente();
+            c.setNombreCompleto(txtNombre.getText().trim());
+            c.setTelefono(txtTelefono.getText().trim());
+            c.setCorreo(txtCorreo.getText().trim());
+            controlador.guardar(c);
+            JOptionPane.showMessageDialog(this, "Cliente guardado correctamente.",
+                    "Exito", JOptionPane.INFORMATION_MESSAGE);
+            limpiarFormulario();
+            cargarTabla(null);
+        } catch (IllegalArgumentException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos invalidos", JOptionPane.WARNING_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo guardar el cliente:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void eliminar() {
+        if (clienteSeleccionado == null) {
+            JOptionPane.showMessageDialog(this, "Selecciona un cliente (doble clic en la tabla) antes de eliminar.",
+                    "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int resp = JOptionPane.showConfirmDialog(this,
+                "¿Seguro que deseas eliminar a " + clienteSeleccionado.getNombreCompleto() + "?",
+                "Confirmar eliminacion", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (resp != JOptionPane.YES_OPTION) return;
+        try {
+            controlador.eliminar(clienteSeleccionado.getIdCliente());
+            limpiarFormulario();
+            cargarTabla(null);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo eliminar (puede tener ordenes asociadas):\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}

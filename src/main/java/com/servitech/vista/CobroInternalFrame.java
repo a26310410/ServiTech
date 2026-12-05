@@ -1,0 +1,161 @@
+package com.servitech.vista;
+
+import com.servitech.controlador.OrdenController;
+import com.servitech.modelo.DetalleOrden;
+import com.servitech.modelo.OrdenServicio;
+import com.servitech.util.Formato;
+import com.servitech.util.IconUtil;
+import java.awt.*;
+import java.awt.event.*;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+
+/**
+ * 3.8 Cobro y entrega.
+ * Calcula el costo total sumando mano de obra y refacciones (RQF11),
+ * registra el metodo de pago y genera el recibo de entrega (RQF12).
+ */
+public class CobroInternalFrame extends JInternalFrame {
+
+    private final OrdenController ordenController = new OrdenController();
+
+    private final JTextField txtFolio = new JTextField();
+    private final DefaultTableModel modeloCostos = new DefaultTableModel(
+            new Object[]{"Concepto", "Detalle", "Monto"}, 0) {
+        @Override public boolean isCellEditable(int r, int c) { return false; }
+    };
+    private final JLabel lblTotal = new JLabel("$0.00");
+    private final JRadioButton rbEfectivo = new JRadioButton("Efectivo", true);
+    private final JRadioButton rbTarjeta = new JRadioButton("Tarjeta");
+    private final JRadioButton rbTransferencia = new JRadioButton("Transferencia");
+    private final JTextArea txtComprobante = new JTextArea(12, 24);
+
+    private OrdenServicio ordenActual;
+
+    public CobroInternalFrame(MainFrame main) {
+        super("Cierre de orden y entrega", true, true, true, true);
+        construirInterfaz();
+    }
+
+    private void construirInterfaz() {
+        setSize(820, 500);
+        setLayout(new BorderLayout(10, 10));
+        ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        Image icono = IconUtil.imagen("app_icon_32.png");
+        if (icono != null) setFrameIcon(new ImageIcon(icono));
+
+        JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
+        panelBusqueda.add(new JLabel("Folio de la orden:"), BorderLayout.WEST);
+        panelBusqueda.add(txtFolio, BorderLayout.CENTER);
+        JButton btnBuscar = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        btnBuscar.addActionListener(e -> buscarOrden());
+        panelBusqueda.add(btnBuscar, BorderLayout.EAST);
+        txtFolio.addKeyListener(new KeyAdapter() {
+            @Override public void keyPressed(KeyEvent e) {
+                if (e.getKeyCode() == KeyEvent.VK_ENTER) buscarOrden();
+            }
+        });
+        add(panelBusqueda, BorderLayout.NORTH);
+
+        JPanel izquierda = new JPanel(new BorderLayout(6, 6));
+        izquierda.setBorder(BorderFactory.createTitledBorder("Resumen de costos"));
+        JTable tablaCostos = new JTable(modeloCostos);
+        tablaCostos.setRowHeight(22);
+        izquierda.add(new JScrollPane(tablaCostos), BorderLayout.CENTER);
+
+        JPanel panelTotal = new JPanel(new BorderLayout());
+        JLabel lblTituloTotal = new JLabel("Total a pagar:");
+        lblTituloTotal.setFont(new Font("SansSerif", Font.BOLD, 13));
+        lblTotal.setFont(new Font("SansSerif", Font.BOLD, 20));
+        lblTotal.setForeground(new Color(0x1B3A6B));
+        panelTotal.add(lblTituloTotal, BorderLayout.WEST);
+        panelTotal.add(lblTotal, BorderLayout.EAST);
+        izquierda.add(panelTotal, BorderLayout.NORTH);
+
+        JPanel panelPago = new JPanel();
+        panelPago.setBorder(BorderFactory.createTitledBorder("Metodo de pago"));
+        ButtonGroup grupo = new ButtonGroup();
+        grupo.add(rbEfectivo); grupo.add(rbTarjeta); grupo.add(rbTransferencia);
+        panelPago.add(rbEfectivo); panelPago.add(rbTarjeta); panelPago.add(rbTransferencia);
+        izquierda.add(panelPago, BorderLayout.SOUTH);
+
+        add(izquierda, BorderLayout.CENTER);
+
+        JPanel derecha = new JPanel(new BorderLayout(6, 6));
+        derecha.setPreferredSize(new Dimension(300, 0));
+        derecha.setBorder(BorderFactory.createTitledBorder("Comprobante de entrega"));
+        txtComprobante.setEditable(false);
+        txtComprobante.setFont(new Font("Monospaced", Font.PLAIN, 12));
+        derecha.add(new JScrollPane(txtComprobante), BorderLayout.CENTER);
+
+        JButton btnRegistrar = new JButton("Registrar pago y generar recibo", IconUtil.icono("cobro.png"));
+        btnRegistrar.setBackground(new Color(0x27AE60));
+        btnRegistrar.setForeground(Color.WHITE);
+        btnRegistrar.addActionListener(e -> registrarPago());
+        add(btnRegistrar, BorderLayout.SOUTH);
+        add(derecha, BorderLayout.EAST);
+    }
+
+    private void buscarOrden() {
+        String folio = txtFolio.getText().trim().toUpperCase();
+        if (folio.isEmpty()) return;
+        try {
+            ordenActual = ordenController.buscarPorFolio(folio);
+            if (ordenActual == null) {
+                JOptionPane.showMessageDialog(this, "No se encontro ninguna orden con ese folio.",
+                        "Sin resultados", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            List<DetalleOrden> detalles = ordenController.listarDetalles(ordenActual.getIdOrden());
+            ordenActual.setDetalles(detalles);
+            double total = ordenActual.calcularCosto();
+
+            modeloCostos.setRowCount(0);
+            modeloCostos.addRow(new Object[]{"Mano de obra", "Diagnostico y reparacion", Formato.moneda(ordenActual.getCostoManoObra())});
+            for (DetalleOrden d : detalles) {
+                modeloCostos.addRow(new Object[]{"Refaccion", d.getRefaccion().getNombre(), Formato.moneda(d.getPrecioSubtotal())});
+            }
+            lblTotal.setText(Formato.moneda(total));
+            txtComprobante.setText("");
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Error al buscar la orden:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void registrarPago() {
+        if (ordenActual == null) {
+            JOptionPane.showMessageDialog(this, "Primero busca una orden por su folio.", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        String metodo = rbEfectivo.isSelected() ? "Efectivo" : rbTarjeta.isSelected() ? "Tarjeta" : "Transferencia";
+        int resp = JOptionPane.showConfirmDialog(this,
+                "¿Confirmas el cobro de " + lblTotal.getText() + " en " + metodo + " y la entrega del equipo?",
+                "Confirmar entrega", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (resp != JOptionPane.YES_OPTION) return;
+        try {
+            ordenController.cobrarYEntregar(ordenActual, metodo);
+            StringBuilder sb = new StringBuilder();
+            sb.append("       ServiTech Taller\n");
+            sb.append("------------------------------\n");
+            sb.append("Folio: ").append(ordenActual.getFolio()).append("\n");
+            sb.append("Cliente: ").append(ordenActual.getCliente().getNombreCompleto()).append("\n");
+            sb.append("Equipo: ").append(ordenActual.getTipoEquipo()).append(" ").append(ordenActual.getMarcaModelo()).append("\n");
+            sb.append("Mano de obra: ").append(Formato.moneda(ordenActual.getCostoManoObra())).append("\n");
+            sb.append("Refacciones: ").append(Formato.moneda(ordenActual.getCostoTotal() - ordenActual.getCostoManoObra())).append("\n");
+            sb.append("------------------------------\n");
+            sb.append("Total: ").append(Formato.moneda(ordenActual.getCostoTotal())).append("\n");
+            sb.append("Pago: ").append(metodo).append("\n");
+            sb.append("Fecha de entrega: ").append(Formato.fechaHora(ordenActual.getFechaEntrega())).append("\n");
+            sb.append("Estado: Entregado\n");
+            txtComprobante.setText(sb.toString());
+
+            JOptionPane.showMessageDialog(this, "Pago registrado y equipo marcado como entregado.",
+                    "Orden cerrada", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo registrar el cobro:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}

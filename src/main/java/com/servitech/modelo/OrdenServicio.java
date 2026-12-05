@@ -1,0 +1,130 @@
+package com.servitech.modelo;
+
+import com.servitech.datos.HistorialEstadoDAO;
+import com.servitech.datos.OrdenServicioDAO;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Representa una orden de servicio del taller.
+ * Relacion "requiere" con DetalleOrden (1 orden -> muchos detalles).
+ */
+public class OrdenServicio {
+
+    private int idOrden;
+    private String folio;
+    private LocalDateTime fechaIngreso;
+    private String estado;
+    private double costoTotal;
+
+    // Datos adicionales necesarios para el flujo del taller (no estan en el
+    // diagrama minimo de 5 clases, pero son requeridos por la propuesta/diseno).
+    private int idCliente;
+    private Cliente cliente;
+    private Integer idTecnico;
+    private String tipoEquipo;
+    private String marcaModelo;
+    private String fallaReportada;
+    private String condicionesIniciales;
+    private String diagnosticoTecnico;
+    private double costoManoObra;
+    private String metodoPago;
+    private LocalDateTime fechaEntrega;
+
+    private final List<DetalleOrden> detalles = new ArrayList<>();
+
+    public OrdenServicio() {
+        this.fechaIngreso = LocalDateTime.now();
+        this.estado = "Recibido";
+    }
+
+    public int getIdOrden() { return idOrden; }
+    public void setIdOrden(int idOrden) { this.idOrden = idOrden; }
+
+    public String getFolio() { return folio; }
+    public void setFolio(String folio) { this.folio = folio; }
+
+    public LocalDateTime getFechaIngreso() { return fechaIngreso; }
+    public void setFechaIngreso(LocalDateTime fechaIngreso) { this.fechaIngreso = fechaIngreso; }
+
+    public String getEstado() { return estado; }
+    public void setEstado(String estado) { this.estado = estado; }
+
+    public double getCostoTotal() { return costoTotal; }
+    public void setCostoTotal(double costoTotal) { this.costoTotal = costoTotal; }
+
+    public int getIdCliente() { return idCliente; }
+    public void setIdCliente(int idCliente) { this.idCliente = idCliente; }
+
+    public Cliente getCliente() { return cliente; }
+    public void setCliente(Cliente cliente) {
+        this.cliente = cliente;
+        if (cliente != null) this.idCliente = cliente.getIdCliente();
+    }
+
+    public Integer getIdTecnico() { return idTecnico; }
+    public void setIdTecnico(Integer idTecnico) { this.idTecnico = idTecnico; }
+
+    public String getTipoEquipo() { return tipoEquipo; }
+    public void setTipoEquipo(String tipoEquipo) { this.tipoEquipo = tipoEquipo; }
+
+    public String getMarcaModelo() { return marcaModelo; }
+    public void setMarcaModelo(String marcaModelo) { this.marcaModelo = marcaModelo; }
+
+    public String getFallaReportada() { return fallaReportada; }
+    public void setFallaReportada(String fallaReportada) { this.fallaReportada = fallaReportada; }
+
+    public String getCondicionesIniciales() { return condicionesIniciales; }
+    public void setCondicionesIniciales(String condicionesIniciales) { this.condicionesIniciales = condicionesIniciales; }
+
+    public String getDiagnosticoTecnico() { return diagnosticoTecnico; }
+    public void setDiagnosticoTecnico(String diagnosticoTecnico) { this.diagnosticoTecnico = diagnosticoTecnico; }
+
+    public double getCostoManoObra() { return costoManoObra; }
+    public void setCostoManoObra(double costoManoObra) { this.costoManoObra = costoManoObra; }
+
+    public String getMetodoPago() { return metodoPago; }
+    public void setMetodoPago(String metodoPago) { this.metodoPago = metodoPago; }
+
+    public LocalDateTime getFechaEntrega() { return fechaEntrega; }
+    public void setFechaEntrega(LocalDateTime fechaEntrega) { this.fechaEntrega = fechaEntrega; }
+
+    public List<DetalleOrden> getDetalles() { return detalles; }
+
+    /** Reemplaza la lista de detalles en memoria (por ejemplo, tras recargarlos desde la BD). */
+    public void setDetalles(List<DetalleOrden> nuevosDetalles) {
+        detalles.clear();
+        if (nuevosDetalles != null) detalles.addAll(nuevosDetalles);
+    }
+
+    /**
+     * Operacion del diagrama de clases: cambia el estado de la orden, lo
+     * persiste y apila el cambio en el historial (usado por la Pila de
+     * historial de estados).
+     */
+    public void cambiarEstado(String nuevoEstado) throws SQLException {
+        this.estado = nuevoEstado;
+        new OrdenServicioDAO().actualizarEstado(this);
+        new HistorialEstadoDAO().insertar(this.idOrden, nuevoEstado, LocalDateTime.now());
+    }
+
+    /**
+     * Operacion del diagrama de clases: calcula el costo total de la orden
+     * sumando la mano de obra y el subtotal de cada refaccion utilizada.
+     */
+    public double calcularCosto() {
+        double total = costoManoObra;
+        for (DetalleOrden d : detalles) {
+            total += d.calcularSubtotal();
+        }
+        this.costoTotal = total;
+        return total;
+    }
+
+    @Override
+    public String toString() {
+        return folio;
+    }
+}
