@@ -1,148 +1,342 @@
--- =====================================================================
--- ServiTech Taller - Script de base de datos MySQL
--- Proyecto final - Programacion Orientada a Eventos
--- Equipo 4: Fabian Jared Diaz Solano / Brandon Adair Lopez Lopez
--- =====================================================================
+-- phpMyAdmin SQL Dump
+-- version 5.2.1
+-- https://www.phpmyadmin.net/
+--
+-- Servidor: 127.0.0.1
+-- Tiempo de generación: 05-12-2026 a las 21:36:39
+-- Versión del servidor: 10.4.32-MariaDB
+-- Versión de PHP: 8.2.12
 
-DROP DATABASE IF EXISTS servitech_taller;
-CREATE DATABASE servitech_taller CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE servitech_taller;
+SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
+START TRANSACTION;
+SET time_zone = "+00:00";
 
--- ---------------------------------------------------------------------
--- Tabla: cliente
--- ---------------------------------------------------------------------
-CREATE TABLE cliente (
-    id_cliente      INT AUTO_INCREMENT PRIMARY KEY,
-    nombre_completo VARCHAR(150) NOT NULL,
-    telefono        VARCHAR(20)  NOT NULL,
-    correo          VARCHAR(100),
-    fecha_registro  DATE NOT NULL
-);
 
--- ---------------------------------------------------------------------
--- Tabla: tecnico
--- ---------------------------------------------------------------------
-CREATE TABLE tecnico (
-    id_tecnico   INT AUTO_INCREMENT PRIMARY KEY,
-    nombre       VARCHAR(100) NOT NULL,
-    especialidad VARCHAR(100),
-    telefono     VARCHAR(20),
-    usuario_app  VARCHAR(50) UNIQUE
-);
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
 
--- ---------------------------------------------------------------------
--- Tabla: usuario (login del sistema; perfil Recepcionista o Tecnico)
--- ---------------------------------------------------------------------
-CREATE TABLE usuario (
-    id_usuario      INT AUTO_INCREMENT PRIMARY KEY,
-    nombre_usuario  VARCHAR(50) NOT NULL UNIQUE,
-    password_hash   VARCHAR(255) NOT NULL,
-    rol             ENUM('RECEPCIONISTA', 'TECNICO') NOT NULL,
-    nombre_mostrar  VARCHAR(100) NOT NULL,
-    id_tecnico      INT NULL,
-    activo          TINYINT(1) NOT NULL DEFAULT 1,
-    CONSTRAINT fk_usuario_tecnico FOREIGN KEY (id_tecnico) REFERENCES tecnico(id_tecnico)
-);
+--
+-- Base de datos: `servitech_taller`
+--
 
--- ---------------------------------------------------------------------
--- Tabla: refaccion
--- ---------------------------------------------------------------------
-CREATE TABLE refaccion (
-    id_refaccion  INT AUTO_INCREMENT PRIMARY KEY,
-    codigo        VARCHAR(20) UNIQUE,
-    nombre        VARCHAR(100) NOT NULL,
-    precio_venta  DECIMAL(10,2) NOT NULL DEFAULT 0,
-    stock_actual  INT NOT NULL DEFAULT 0,
-    stock_minimo  INT NOT NULL DEFAULT 1
-);
+-- --------------------------------------------------------
 
--- ---------------------------------------------------------------------
--- Tabla: orden_servicio
--- ---------------------------------------------------------------------
-CREATE TABLE orden_servicio (
-    id_orden            INT AUTO_INCREMENT PRIMARY KEY,
-    folio               VARCHAR(20) UNIQUE,
-    id_cliente          INT NOT NULL,
-    id_tecnico          INT NULL,
-    tipo_equipo         VARCHAR(50),
-    marca_modelo        VARCHAR(100),
-    falla_reportada     VARCHAR(255),
-    condiciones_iniciales VARCHAR(255),
-    fecha_ingreso       DATETIME NOT NULL,
-    estado              VARCHAR(30) NOT NULL DEFAULT 'Recibido',
-    diagnostico_tecnico TEXT,
-    costo_mano_obra     DECIMAL(10,2) NOT NULL DEFAULT 0,
-    costo_total         DECIMAL(10,2) NOT NULL DEFAULT 0,
-    metodo_pago         VARCHAR(20),
-    fecha_entrega       DATETIME NULL,
-    CONSTRAINT fk_orden_cliente FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente),
-    CONSTRAINT fk_orden_tecnico FOREIGN KEY (id_tecnico) REFERENCES tecnico(id_tecnico)
-);
+--
+-- Estructura de tabla para la tabla `cliente`
+--
 
--- ---------------------------------------------------------------------
--- Tabla: detalle_orden (refacciones usadas en cada orden)
--- ---------------------------------------------------------------------
-CREATE TABLE detalle_orden (
-    id_detalle       INT AUTO_INCREMENT PRIMARY KEY,
-    id_orden         INT NOT NULL,
-    id_refaccion     INT NOT NULL,
-    cantidad         INT NOT NULL DEFAULT 1,
-    precio_subtotal  DECIMAL(10,2) NOT NULL DEFAULT 0,
-    mano_de_obra     DECIMAL(10,2) NOT NULL DEFAULT 0,
-    observaciones    VARCHAR(255),
-    CONSTRAINT fk_detalle_orden FOREIGN KEY (id_orden) REFERENCES orden_servicio(id_orden) ON DELETE CASCADE,
-    CONSTRAINT fk_detalle_refaccion FOREIGN KEY (id_refaccion) REFERENCES refaccion(id_refaccion)
-);
+CREATE TABLE `cliente` (
+  `id_cliente` int(11) NOT NULL,
+  `nombre_completo` varchar(150) NOT NULL,
+  `telefono` varchar(20) NOT NULL,
+  `correo` varchar(100) DEFAULT NULL,
+  `fecha_registro` date NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
--- Tabla: historial_estado_orden (bitacora para reconstruir la Pila)
--- ---------------------------------------------------------------------
-CREATE TABLE historial_estado_orden (
-    id_historial  INT AUTO_INCREMENT PRIMARY KEY,
-    id_orden      INT NOT NULL,
-    estado        VARCHAR(30) NOT NULL,
-    fecha_cambio  DATETIME NOT NULL,
-    CONSTRAINT fk_historial_orden FOREIGN KEY (id_orden) REFERENCES orden_servicio(id_orden) ON DELETE CASCADE
-);
+--
+-- Volcado de datos para la tabla `cliente`
+--
 
--- =====================================================================
--- Datos de ejemplo para poder probar la aplicacion de inmediato
--- =====================================================================
+INSERT INTO `cliente` (`id_cliente`, `nombre_completo`, `telefono`, `correo`, `fecha_registro`) VALUES
+(1, 'Maria Lopez Garcia', '3311223344', 'maria.lopez@mail.com', '2026-10-02'),
+(2, 'Jorge Perez Nava', '3322445566', 'jorge.perez@mail.com', '2026-10-15'),
+(3, 'Ana Gomez Ruiz', '3366778899', 'ana.gomez@mail.com', '2026-11-01'),
+(4, 'Luis Medina Soto', '3344889900', 'luis.medina@mail.com', '2026-11-10'),
+(5, 'Sofia Reyes Campos', '3355112233', 'sofia.reyes@mail.com', '2026-11-20');
 
-INSERT INTO tecnico (nombre, especialidad, telefono, usuario_app) VALUES
-('Luis Hernandez', 'Computadoras', '3312345678', 'tecnico1'),
-('Carlos Ruiz', 'Telefonia movil', '3398765432', 'tecnico2');
+-- --------------------------------------------------------
 
--- Usuarios de acceso. Password en texto plano antes de cifrar: "1234"
--- Hash SHA-256 de "1234": 03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4
-INSERT INTO usuario (nombre_usuario, password_hash, rol, nombre_mostrar, id_tecnico) VALUES
-('recepcion1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'RECEPCIONISTA', 'Ana Torres', NULL),
-('tecnico1',   '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'TECNICO', 'Luis Hernandez', 1),
-('tecnico2',   '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'TECNICO', 'Carlos Ruiz', 2);
+--
+-- Estructura de tabla para la tabla `detalle_orden`
+--
 
-INSERT INTO cliente (nombre_completo, telefono, correo, fecha_registro) VALUES
-('Maria Lopez Garcia', '3311223344', 'maria.lopez@mail.com', '2026-10-02'),
-('Jorge Perez Nava', '3322445566', 'jorge.perez@mail.com', '2026-10-15'),
-('Ana Gomez Ruiz', '3366778899', 'ana.gomez@mail.com', '2026-11-01'),
-('Luis Medina Soto', '3344889900', 'luis.medina@mail.com', '2026-11-10'),
-('Sofia Reyes Campos', '3355112233', 'sofia.reyes@mail.com', '2026-11-20');
+CREATE TABLE `detalle_orden` (
+  `id_detalle` int(11) NOT NULL,
+  `id_orden` int(11) NOT NULL,
+  `id_refaccion` int(11) NOT NULL,
+  `cantidad` int(11) NOT NULL DEFAULT 1,
+  `precio_subtotal` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `mano_de_obra` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `observaciones` varchar(255) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO refaccion (codigo, nombre, precio_venta, stock_actual, stock_minimo) VALUES
-('R-001', 'Pantalla LCD 6.1"', 620.00, 2, 5),
-('R-002', 'Bateria generica tipo C', 280.00, 0, 4),
-('R-003', 'Flex de carga USB-C', 180.00, 1, 3),
-('R-004', 'Fuente de poder ATX', 450.00, 12, 4),
-('R-005', 'Teclado laptop HP', 390.00, 7, 3),
-('R-006', 'Disco SSD 240GB', 520.00, 9, 3);
+--
+-- Volcado de datos para la tabla `detalle_orden`
+--
 
-INSERT INTO orden_servicio (folio, id_cliente, id_tecnico, tipo_equipo, marca_modelo, falla_reportada, condiciones_iniciales, fecha_ingreso, estado, costo_mano_obra, costo_total) VALUES
-('OS-0001', 3, 2, 'Smartphone', 'Samsung A34', 'No carga la bateria', 'Con cargador', '2026-11-28 09:15:00', 'En reparacion', 350.00, 810.00),
-('OS-0002', 5, 1, 'Impresora', 'HP Deskjet', 'No imprime, atasco de papel', 'Sin accesorios', '2026-12-01 10:40:00', 'Listo', 350.00, 810.00);
+INSERT INTO `detalle_orden` (`id_detalle`, `id_orden`, `id_refaccion`, `cantidad`, `precio_subtotal`, `mano_de_obra`, `observaciones`) VALUES
+(1, 3, 6, 1, 520.00, 0.00, '');
 
-UPDATE orden_servicio SET id_orden = 1 WHERE folio = 'OS-0001';
+-- --------------------------------------------------------
 
-INSERT INTO historial_estado_orden (id_orden, estado, fecha_cambio) VALUES
-(1, 'Recibido', '2026-11-28 09:15:00'),
-(1, 'En diagnostico', '2026-11-28 11:00:00'),
-(1, 'Esperando autorizacion', '2026-11-28 15:00:00'),
-(1, 'En reparacion', '2026-11-29 09:00:00');
+--
+-- Estructura de tabla para la tabla `historial_estado_orden`
+--
+
+CREATE TABLE `historial_estado_orden` (
+  `id_historial` int(11) NOT NULL,
+  `id_orden` int(11) NOT NULL,
+  `estado` varchar(30) NOT NULL,
+  `fecha_cambio` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `historial_estado_orden`
+--
+
+INSERT INTO `historial_estado_orden` (`id_historial`, `id_orden`, `estado`, `fecha_cambio`) VALUES
+(1, 1, 'Recibido', '2026-11-28 09:15:00'),
+(2, 1, 'En diagnostico', '2026-11-28 11:00:00'),
+(3, 1, 'Esperando autorizacion', '2026-11-28 15:00:00'),
+(4, 1, 'En reparacion', '2026-11-29 09:00:00'),
+(5, 3, 'Recibido', '2026-12-05 14:18:50'),
+(6, 4, 'Recibido', '2026-12-05 14:19:24');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `orden_servicio`
+--
+
+CREATE TABLE `orden_servicio` (
+  `id_orden` int(11) NOT NULL,
+  `folio` varchar(20) DEFAULT NULL,
+  `id_cliente` int(11) NOT NULL,
+  `id_tecnico` int(11) DEFAULT NULL,
+  `tipo_equipo` varchar(50) DEFAULT NULL,
+  `marca_modelo` varchar(100) DEFAULT NULL,
+  `falla_reportada` varchar(255) DEFAULT NULL,
+  `condiciones_iniciales` varchar(255) DEFAULT NULL,
+  `fecha_ingreso` datetime NOT NULL,
+  `estado` varchar(30) NOT NULL DEFAULT 'Recibido',
+  `diagnostico_tecnico` text DEFAULT NULL,
+  `costo_mano_obra` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `costo_total` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `metodo_pago` varchar(20) DEFAULT NULL,
+  `fecha_entrega` datetime DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `orden_servicio`
+--
+
+INSERT INTO `orden_servicio` (`id_orden`, `folio`, `id_cliente`, `id_tecnico`, `tipo_equipo`, `marca_modelo`, `falla_reportada`, `condiciones_iniciales`, `fecha_ingreso`, `estado`, `diagnostico_tecnico`, `costo_mano_obra`, `costo_total`, `metodo_pago`, `fecha_entrega`) VALUES
+(1, 'OS-0001', 3, 2, 'Smartphone', 'Samsung A34', 'No carga la bateria', 'Con cargador', '2026-11-28 09:15:00', 'En reparacion', NULL, 350.00, 810.00, NULL, NULL),
+(2, 'OS-0002', 5, 1, 'Impresora', 'HP Deskjet', 'No imprime, atasco de papel', 'Sin accesorios', '2026-12-01 10:40:00', 'Listo', NULL, 350.00, 810.00, NULL, NULL),
+(3, 'OS-0003', 2, NULL, 'Computadora de escritorio', 'Lenovo', 'no jala', 'Con cargador; Pantalla rayada; ', '2026-12-05 14:18:50', 'Recibido', NULL, 0.00, 0.00, NULL, NULL),
+(4, 'OS-0004', 2, NULL, 'Computadora de escritorio', 'Lenovo', 'no jala', 'Con cargador; Pantalla rayada; ', '2026-12-05 14:19:24', 'Recibido', NULL, 0.00, 0.00, NULL, NULL);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `refaccion`
+--
+
+CREATE TABLE `refaccion` (
+  `id_refaccion` int(11) NOT NULL,
+  `codigo` varchar(20) DEFAULT NULL,
+  `nombre` varchar(100) NOT NULL,
+  `precio_venta` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `stock_actual` int(11) NOT NULL DEFAULT 0,
+  `stock_minimo` int(11) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `refaccion`
+--
+
+INSERT INTO `refaccion` (`id_refaccion`, `codigo`, `nombre`, `precio_venta`, `stock_actual`, `stock_minimo`) VALUES
+(1, 'R-001', 'Pantalla LCD 6.1\"', 620.00, 7, 1),
+(2, 'R-002', 'Bateria generica tipo C', 280.00, 10, 4),
+(3, 'R-003', 'Flex de carga USB-C', 180.00, 2, 1),
+(4, 'R-004', 'Fuente de poder ATX', 450.00, 12, 4),
+(5, 'R-005', 'Teclado laptop HP', 390.00, 7, 3),
+(6, 'R-006', 'Disco SSD 240GB', 520.00, 8, 3);
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `tecnico`
+--
+
+CREATE TABLE `tecnico` (
+  `id_tecnico` int(11) NOT NULL,
+  `nombre` varchar(100) NOT NULL,
+  `especialidad` varchar(100) DEFAULT NULL,
+  `telefono` varchar(20) DEFAULT NULL,
+  `usuario_app` varchar(50) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `tecnico`
+--
+
+INSERT INTO `tecnico` (`id_tecnico`, `nombre`, `especialidad`, `telefono`, `usuario_app`) VALUES
+(1, 'Luis Hernandez', 'Computadoras', '3312345678', 'tecnico1'),
+(2, 'Carlos Ruiz', 'Telefonia movil', '3398765432', 'tecnico2'),
+(4, 'Fabian Diaz', 'Tecnico en Desarollo de Software', '3311544960', 'Fanite');
+
+-- --------------------------------------------------------
+
+--
+-- Estructura de tabla para la tabla `usuario`
+--
+
+CREATE TABLE `usuario` (
+  `id_usuario` int(11) NOT NULL,
+  `nombre_usuario` varchar(50) NOT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `rol` enum('RECEPCIONISTA','TECNICO') NOT NULL,
+  `nombre_mostrar` varchar(100) NOT NULL,
+  `id_tecnico` int(11) DEFAULT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- Volcado de datos para la tabla `usuario`
+--
+
+INSERT INTO `usuario` (`id_usuario`, `nombre_usuario`, `password_hash`, `rol`, `nombre_mostrar`, `id_tecnico`, `activo`) VALUES
+(1, 'recepcion1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'RECEPCIONISTA', 'Ana Torres', NULL, 1),
+(2, 'tecnico1', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'TECNICO', 'Luis Hernandez', 1, 1),
+(3, 'tecnico2', '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', 'TECNICO', 'Carlos Ruiz', 2, 1),
+(5, 'fanite', 'b33117c6d78484a2e9759e9692bb0ea9b5cc979864da1a5ad26931aa25859a6f', 'TECNICO', 'Fabian Diaz', 4, 1);
+
+--
+-- Índices para tablas volcadas
+--
+
+--
+-- Indices de la tabla `cliente`
+--
+ALTER TABLE `cliente`
+  ADD PRIMARY KEY (`id_cliente`);
+
+--
+-- Indices de la tabla `detalle_orden`
+--
+ALTER TABLE `detalle_orden`
+  ADD PRIMARY KEY (`id_detalle`),
+  ADD KEY `fk_detalle_orden` (`id_orden`),
+  ADD KEY `fk_detalle_refaccion` (`id_refaccion`);
+
+--
+-- Indices de la tabla `historial_estado_orden`
+--
+ALTER TABLE `historial_estado_orden`
+  ADD PRIMARY KEY (`id_historial`),
+  ADD KEY `fk_historial_orden` (`id_orden`);
+
+--
+-- Indices de la tabla `orden_servicio`
+--
+ALTER TABLE `orden_servicio`
+  ADD PRIMARY KEY (`id_orden`),
+  ADD UNIQUE KEY `folio` (`folio`),
+  ADD KEY `fk_orden_cliente` (`id_cliente`),
+  ADD KEY `fk_orden_tecnico` (`id_tecnico`);
+
+--
+-- Indices de la tabla `refaccion`
+--
+ALTER TABLE `refaccion`
+  ADD PRIMARY KEY (`id_refaccion`),
+  ADD UNIQUE KEY `codigo` (`codigo`);
+
+--
+-- Indices de la tabla `tecnico`
+--
+ALTER TABLE `tecnico`
+  ADD PRIMARY KEY (`id_tecnico`),
+  ADD UNIQUE KEY `usuario_app` (`usuario_app`);
+
+--
+-- Indices de la tabla `usuario`
+--
+ALTER TABLE `usuario`
+  ADD PRIMARY KEY (`id_usuario`),
+  ADD UNIQUE KEY `nombre_usuario` (`nombre_usuario`),
+  ADD KEY `fk_usuario_tecnico` (`id_tecnico`);
+
+--
+-- AUTO_INCREMENT de las tablas volcadas
+--
+
+--
+-- AUTO_INCREMENT de la tabla `cliente`
+--
+ALTER TABLE `cliente`
+  MODIFY `id_cliente` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+--
+-- AUTO_INCREMENT de la tabla `detalle_orden`
+--
+ALTER TABLE `detalle_orden`
+  MODIFY `id_detalle` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+
+--
+-- AUTO_INCREMENT de la tabla `historial_estado_orden`
+--
+ALTER TABLE `historial_estado_orden`
+  MODIFY `id_historial` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT de la tabla `orden_servicio`
+--
+ALTER TABLE `orden_servicio`
+  MODIFY `id_orden` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
+-- AUTO_INCREMENT de la tabla `refaccion`
+--
+ALTER TABLE `refaccion`
+  MODIFY `id_refaccion` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT de la tabla `tecnico`
+--
+ALTER TABLE `tecnico`
+  MODIFY `id_tecnico` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
+-- AUTO_INCREMENT de la tabla `usuario`
+--
+ALTER TABLE `usuario`
+  MODIFY `id_usuario` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+--
+-- Restricciones para tablas volcadas
+--
+
+--
+-- Filtros para la tabla `detalle_orden`
+--
+ALTER TABLE `detalle_orden`
+  ADD CONSTRAINT `fk_detalle_orden` FOREIGN KEY (`id_orden`) REFERENCES `orden_servicio` (`id_orden`) ON DELETE CASCADE,
+  ADD CONSTRAINT `fk_detalle_refaccion` FOREIGN KEY (`id_refaccion`) REFERENCES `refaccion` (`id_refaccion`);
+
+--
+-- Filtros para la tabla `historial_estado_orden`
+--
+ALTER TABLE `historial_estado_orden`
+  ADD CONSTRAINT `fk_historial_orden` FOREIGN KEY (`id_orden`) REFERENCES `orden_servicio` (`id_orden`) ON DELETE CASCADE;
+
+--
+-- Filtros para la tabla `orden_servicio`
+--
+ALTER TABLE `orden_servicio`
+  ADD CONSTRAINT `fk_orden_cliente` FOREIGN KEY (`id_cliente`) REFERENCES `cliente` (`id_cliente`),
+  ADD CONSTRAINT `fk_orden_tecnico` FOREIGN KEY (`id_tecnico`) REFERENCES `tecnico` (`id_tecnico`);
+
+--
+-- Filtros para la tabla `usuario`
+--
+ALTER TABLE `usuario`
+  ADD CONSTRAINT `fk_usuario_tecnico` FOREIGN KEY (`id_tecnico`) REFERENCES `tecnico` (`id_tecnico`);
+COMMIT;
+
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
