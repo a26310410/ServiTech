@@ -101,6 +101,12 @@ public class LoginFrame extends JFrame {
         btnIngresar.setBackground(AZUL_MEDIO);
         btnIngresar.setForeground(Color.WHITE);
         btnIngresar.setFocusPainted(false);
+        btnIngresar.setOpaque(true);
+        btnIngresar.setBorderPainted(false);
+        btnIngresar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        
+        
+        
         btnIngresar.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnIngresar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         btnIngresar.addActionListener(e -> intentarLogin());
