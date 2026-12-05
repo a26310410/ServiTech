@@ -107,6 +107,7 @@ public class LoginFrame extends JFrame {
         
         
         
+        
         btnIngresar.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnIngresar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
         btnIngresar.addActionListener(e -> intentarLogin());
