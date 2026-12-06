@@ -4,6 +4,7 @@ import com.servitech.controlador.RefaccionController;
 import com.servitech.modelo.Refaccion;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -40,7 +41,9 @@ public class RefaccionesInternalFrame extends JInternalFrame {
 
     public RefaccionesInternalFrame(MainFrame main) {
         super("Inventario de refacciones", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTabla();
     }
 
@@ -55,7 +58,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         lblAviso.setFont(new Font("SansSerif", Font.BOLD, 12));
         add(lblAviso, BorderLayout.NORTH);
 
-        tabla.setRowHeight(22);
+        tabla.setRowHeight(30);
         tabla.setDefaultRenderer(Object.class, new ResaltadoStockRenderer());
         // Evento de mouse: cursor especial (llave) al pasar sobre la tabla, y doble clic para editar
         tabla.setCursor(IconUtil.cursorLlave());
@@ -64,14 +67,14 @@ public class RefaccionesInternalFrame extends JInternalFrame {
                 if (e.getClickCount() == 2) cargarSeleccionEnFormulario();
             }
         });
-        JPanel panelTabla = new JPanel(new BorderLayout());
-        panelTabla.setBorder(BorderFactory.createTitledBorder("Catalogo de refacciones (doble clic para editar)"));
-        panelTabla.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        JPanel panelTabla = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
+        panelTabla.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Catalogo de refacciones (doble clic para editar)")));
+        panelTabla.add(new com.servitech.util.DesplazamientoRedondeado(tabla), BorderLayout.CENTER);
         add(panelTabla, BorderLayout.CENTER);
 
-        JPanel form = new JPanel();
+        JPanel form = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setBorder(BorderFactory.createTitledBorder("Registrar / editar refaccion"));
+        form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Registrar / editar refaccion")));
         form.setPreferredSize(new Dimension(280, 0));
         form.add(campo("Codigo", txtCodigo));
         form.add(campo("Nombre", txtNombre));
@@ -89,9 +92,9 @@ public class RefaccionesInternalFrame extends JInternalFrame {
 
         JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
         panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        JButton btnNuevo = new JButton("Nuevo", IconUtil.icono("agregar.png"));
-        JButton btnGuardar = new JButton("Guardar", IconUtil.icono("guardar.png"));
-        JButton btnEliminar = new JButton("Eliminar", IconUtil.icono("eliminar.png"));
+        JButton btnNuevo = new com.servitech.util.BotonRedondeado("Nuevo", Iconos.archivo("agregar.png"));
+        JButton btnGuardar = new com.servitech.util.BotonRedondeado("Guardar", Iconos.archivo("guardar.png"));
+        JButton btnEliminar = new com.servitech.util.BotonRedondeado("Eliminar", Iconos.archivo("eliminar.png"));
         btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
         btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
         btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
@@ -111,7 +114,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         JLabel l = new JLabel(etiqueta);
-        l.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         campo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         campo.setPreferredSize(new Dimension(200, 26));
         p.add(l, BorderLayout.NORTH);
@@ -237,14 +240,18 @@ public class RefaccionesInternalFrame extends JInternalFrame {
             Object estado = table.getModel().getValueAt(row, 6);
             if (!isSelected) {
                 if ("Agotado".equals(estado)) {
-                    c.setBackground(new Color(0xFBE3E3));
+                    c.setBackground(new Color(0xEEF3F9));
+                    c.setForeground(new Color(0xE05252));
                 } else if ("Bajo minimo".equals(estado)) {
-                    c.setBackground(new Color(0xFDEBD9));
+                    c.setBackground(new Color(0xEEF3F9));
+                    c.setForeground(new Color(0xF2994A));
                 } else {
                     c.setBackground(Color.WHITE);
+                    c.setForeground(new Color(0x1B3A6B));
                 }
             }
             return c;
         }
     }
 }
+

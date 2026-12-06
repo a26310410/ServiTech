@@ -4,6 +4,8 @@ import com.servitech.controlador.ClienteController;
 import com.servitech.modelo.Cliente;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
+import com.servitech.util.PanelRedondeado;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -34,7 +36,9 @@ public class ClientesInternalFrame extends JInternalFrame {
 
     public ClientesInternalFrame(MainFrame main) {
         super("Clientes", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTabla(null);
     }
 
@@ -49,7 +53,7 @@ public class ClientesInternalFrame extends JInternalFrame {
         JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
         panelBusqueda.add(new JLabel("Buscar por nombre o telefono:"), BorderLayout.WEST);
         panelBusqueda.add(txtBuscar, BorderLayout.CENTER);
-        JButton btnBuscar = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        JButton btnBuscar = new com.servitech.util.BotonRedondeado("Buscar", Iconos.archivo("buscar.png"));
         btnBuscar.addActionListener(e -> cargarTabla(txtBuscar.getText()));
         panelBusqueda.add(btnBuscar, BorderLayout.EAST);
 
@@ -63,7 +67,7 @@ public class ClientesInternalFrame extends JInternalFrame {
         add(panelBusqueda, BorderLayout.NORTH);
 
         // --- Tabla de clientes ---
-        tabla.setRowHeight(22);
+        tabla.setRowHeight(30);
         tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
         // Evento de mouse: doble clic sobre una fila carga el cliente en el formulario para editarlo
         tabla.addMouseListener(new MouseAdapter() {
@@ -71,15 +75,18 @@ public class ClientesInternalFrame extends JInternalFrame {
                 if (e.getClickCount() == 2) cargarSeleccionEnFormulario();
             }
         });
-        JPanel panelTabla = new JPanel(new BorderLayout());
-        panelTabla.setBorder(BorderFactory.createTitledBorder("Clientes registrados (doble clic para editar)"));
-        panelTabla.add(new JScrollPane(tabla), BorderLayout.CENTER);
+        JPanel panelTabla = new PanelRedondeado(new Color(0xEEF3F9), 18);
+        panelTabla.setLayout(new BorderLayout());
+        panelTabla.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12),
+                BorderFactory.createTitledBorder("Clientes registrados (doble clic para editar)")));
+        panelTabla.add(new com.servitech.util.DesplazamientoRedondeado(tabla), BorderLayout.CENTER);
         add(panelTabla, BorderLayout.CENTER);
 
         // --- Formulario lateral ---
-        JPanel form = new JPanel();
+        JPanel form = new PanelRedondeado(new Color(0xEEF3F9), 18);
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.setBorder(BorderFactory.createTitledBorder("Datos del cliente"));
+        form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12),
+                BorderFactory.createTitledBorder("Datos del cliente")));
         form.setPreferredSize(new Dimension(280, 0));
 
         form.add(campo("Nombre completo", txtNombre));
@@ -98,10 +105,11 @@ public class ClientesInternalFrame extends JInternalFrame {
         });
 
         JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
+        panelBotones.setOpaque(false);
         panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
-        JButton btnNuevo = new JButton("Nuevo", IconUtil.icono("agregar.png"));
-        JButton btnGuardar = new JButton("Guardar", IconUtil.icono("guardar.png"));
-        JButton btnEliminar = new JButton("Eliminar", IconUtil.icono("eliminar.png"));
+        JButton btnNuevo = new com.servitech.util.BotonRedondeado("Nuevo", Iconos.archivo("agregar.png"));
+        JButton btnGuardar = new com.servitech.util.BotonRedondeado("Guardar", Iconos.archivo("guardar.png"));
+        JButton btnEliminar = new com.servitech.util.BotonRedondeado("Eliminar", Iconos.archivo("eliminar.png"));
         btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
         btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
         btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
@@ -118,10 +126,11 @@ public class ClientesInternalFrame extends JInternalFrame {
 
     private JPanel campo(String etiqueta, JTextField campo) {
         JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         JLabel l = new JLabel(etiqueta);
-        l.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         campo.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         campo.setPreferredSize(new Dimension(200, 26));
         p.add(l, BorderLayout.NORTH);
@@ -209,3 +218,4 @@ public class ClientesInternalFrame extends JInternalFrame {
         }
     }
 }
+

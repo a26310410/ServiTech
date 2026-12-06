@@ -2,6 +2,7 @@ package com.servitech.vista;
 
 import com.servitech.modelo.Usuario;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,12 +37,14 @@ public class MainFrame extends JFrame {
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setIconImage(icono);
 
-        escritorio.setBackground(new Color(0xDCE6F2));
+        escritorio.setBackground(new Color(0xEEF3F9));
         setContentPane(escritorio);
 
-        setJMenuBar(construirMenu());
+        JMenuBar menuPrincipal = construirMenu();
+        setJMenuBar(null);
 
-        barraEstado.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
+        barraEstado.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
+        barraEstado.setForeground(new Color(0x5C6B7A));
         barraEstado.setText("Conectado a BD: servitech_taller (MySQL)   |   Usuario: "
                 + usuarioActual.getNombreUsuario() + "  -  Perfil: " + usuarioActual.getRol());
         JPanel sur = new JPanel(new BorderLayout());
@@ -50,48 +53,51 @@ public class MainFrame extends JFrame {
 
         // Panel contenedor para poder tener desktop + barra de estado
         JPanel contenedor = new JPanel(new BorderLayout());
+        contenedor.add(menuPrincipal, BorderLayout.NORTH);
         contenedor.add(escritorio, BorderLayout.CENTER);
         contenedor.add(sur, BorderLayout.SOUTH);
         setContentPane(contenedor);
 
+        com.servitech.util.VentanaModerna.instalar(this);
         abrirVentana("dashboard", () -> new DashboardInternalFrame(this, usuarioActual));
     }
 
     private JMenuBar construirMenu() {
         JMenuBar menuBar = new JMenuBar();
+        menuBar.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
 
         JMenu menuArchivo = new JMenu("Archivo");
-        JMenuItem itemDashboard = new JMenuItem("Panel principal", IconUtil.icono("inventario.png"));
+        JMenuItem itemDashboard = new JMenuItem("Panel principal", Iconos.archivo("inventario.png"));
         itemDashboard.addActionListener(e -> abrirVentana("dashboard", () -> new DashboardInternalFrame(this, usuarioActual)));
-        JMenuItem itemSalir = new JMenuItem("Cerrar sesion", IconUtil.icono("salir.png"));
+        JMenuItem itemSalir = new JMenuItem("Cerrar sesion", Iconos.archivo("salir.png"));
         itemSalir.addActionListener(e -> cerrarSesion());
         menuArchivo.add(itemDashboard);
         menuArchivo.addSeparator();
         menuArchivo.add(itemSalir);
 
         JMenu menuClientes = new JMenu("Clientes");
-        JMenuItem itemClientes = new JMenuItem("Registro y consulta", IconUtil.icono("usuario.png"));
+        JMenuItem itemClientes = new JMenuItem("Registro y consulta", Iconos.archivo("usuario.png"));
         itemClientes.addActionListener(e -> abrirVentana("clientes", () -> new ClientesInternalFrame(this)));
         menuClientes.add(itemClientes);
 
         JMenu menuOrdenes = new JMenu("Ordenes");
-        JMenuItem itemNuevaOrden = new JMenuItem("Nueva orden de servicio", IconUtil.icono("orden.png"));
+        JMenuItem itemNuevaOrden = new JMenuItem("Nueva orden de servicio", Iconos.archivo("orden.png"));
         itemNuevaOrden.addActionListener(e -> abrirVentana("nuevaOrden", () -> new NuevaOrdenInternalFrame(this)));
-        JMenuItem itemConsultaOrden = new JMenuItem("Consultar por folio", IconUtil.icono("buscar.png"));
+        JMenuItem itemConsultaOrden = new JMenuItem("Consultar por folio", Iconos.archivo("buscar.png"));
         itemConsultaOrden.addActionListener(e -> abrirVentana("consultaOrden", () -> new ConsultaOrdenInternalFrame(this)));
-        JMenuItem itemCobro = new JMenuItem("Cobro y entrega", IconUtil.icono("cobro.png"));
+        JMenuItem itemCobro = new JMenuItem("Cobro y entrega", Iconos.archivo("cobro.png"));
         itemCobro.addActionListener(e -> abrirVentana("cobro", () -> new CobroInternalFrame(this)));
         menuOrdenes.add(itemNuevaOrden);
         menuOrdenes.add(itemConsultaOrden);
         menuOrdenes.add(itemCobro);
 
         JMenu menuDiagnostico = new JMenu("Diagnostico");
-        JMenuItem itemDiagnostico = new JMenuItem("Equipos pendientes", IconUtil.icono("diagnostico.png"));
+        JMenuItem itemDiagnostico = new JMenuItem("Equipos pendientes", Iconos.archivo("diagnostico.png"));
         itemDiagnostico.addActionListener(e -> abrirVentana("diagnostico", () -> new DiagnosticoInternalFrame(this, usuarioActual)));
         menuDiagnostico.add(itemDiagnostico);
 
         JMenu menuInventario = new JMenu("Inventario");
-        JMenuItem itemInventario = new JMenuItem("Refacciones", IconUtil.icono("inventario.png"));
+        JMenuItem itemInventario = new JMenuItem("Refacciones", Iconos.archivo("inventario.png"));
         itemInventario.addActionListener(e -> abrirVentana("inventario", () -> new RefaccionesInternalFrame(this)));
         menuInventario.add(itemInventario);
 
@@ -145,3 +151,4 @@ public class MainFrame extends JFrame {
         }
     }
 }
+

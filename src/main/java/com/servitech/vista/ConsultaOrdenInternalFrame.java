@@ -5,6 +5,7 @@ import com.servitech.modelo.HistorialEstado;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
@@ -37,7 +38,9 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
 
     public ConsultaOrdenInternalFrame(MainFrame main) {
         super("Consultar orden por folio", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
     }
 
     private void construirInterfaz() {
@@ -48,9 +51,10 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
         JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
+        panelBusqueda.setOpaque(false);
         panelBusqueda.add(new JLabel("N/F de folio:"), BorderLayout.WEST);
         panelBusqueda.add(txtFolio, BorderLayout.CENTER);
-        JButton btnBuscar = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        JButton btnBuscar = new com.servitech.util.BotonRedondeado("Buscar", Iconos.archivo("buscar.png"));
         btnBuscar.addActionListener(e -> buscarOrden());
         panelBusqueda.add(btnBuscar, BorderLayout.EAST);
         txtFolio.addKeyListener(new KeyAdapter() {
@@ -61,10 +65,11 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         add(panelBusqueda, BorderLayout.NORTH);
 
         JPanel centro = new JPanel();
+        centro.setOpaque(false);
         centro.setLayout(new BoxLayout(centro, BoxLayout.Y_AXIS));
 
-        JPanel resumen = new JPanel(new GridLayout(5, 2, 6, 4));
-        resumen.setBorder(BorderFactory.createTitledBorder("Resumen de la orden"));
+        JPanel resumen = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new GridLayout(5, 2, 6, 4));
+        resumen.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen de la orden")));
         resumen.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
         resumen.add(new JLabel("Cliente:")); resumen.add(lblCliente);
         resumen.add(new JLabel("Equipo:")); resumen.add(lblEquipo);
@@ -72,36 +77,38 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         resumen.add(new JLabel("Fecha de recepcion:")); resumen.add(lblFechaIngreso);
         resumen.add(new JLabel("Costo estimado / total:")); resumen.add(lblCosto);
         centro.add(resumen);
+        centro.add(Box.createVerticalStrut(10));
 
-        JPanel panelEstado = new JPanel(new BorderLayout());
-        panelEstado.setBorder(BorderFactory.createTitledBorder("Estado actual"));
+        JPanel panelEstado = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
+        panelEstado.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Estado actual")));
         panelEstado.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         lblEstadoActual.setFont(new Font("SansSerif", Font.BOLD, 16));
         lblEstadoActual.setForeground(new Color(0x2E6FBA));
         panelEstado.add(lblEstadoActual, BorderLayout.CENTER);
         centro.add(panelEstado);
+        centro.add(Box.createVerticalStrut(10));
 
-        JPanel panelLinea = new JPanel(new BorderLayout());
-        panelLinea.setBorder(BorderFactory.createTitledBorder(
-                "Linea de tiempo (estructura Pila: el mas reciente arriba)"));
-        panelLinea.add(new JScrollPane(listaLinea), BorderLayout.CENTER);
-        JButton btnDeshacer = new JButton("Deshacer ultimo cambio de estado");
+        JPanel panelLinea = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(0, 8));
+        panelLinea.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Linea de tiempo (estructura Pila: el mas reciente arriba)")));
+        panelLinea.add(new com.servitech.util.DesplazamientoRedondeado(listaLinea), BorderLayout.CENTER);
+        JButton btnDeshacer = new com.servitech.util.BotonRedondeado("Deshacer ultimo cambio de estado");
         btnDeshacer.addActionListener(e -> deshacerUltimoCambio());
         panelLinea.add(btnDeshacer, BorderLayout.SOUTH);
         centro.add(panelLinea);
 
         add(centro, BorderLayout.CENTER);
 
-        JPanel panelAutorizacion = new JPanel(new BorderLayout());
-        panelAutorizacion.setBorder(BorderFactory.createTitledBorder("Autorizacion del presupuesto"));
-        JButton btnAutorizar = new JButton("Autorizar reparacion");
+        JPanel panelAutorizacion = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
+        panelAutorizacion.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Autorizacion del presupuesto")));
+        JButton btnAutorizar = new com.servitech.util.BotonRedondeado("Autorizar reparacion");
         btnAutorizar.setBackground(new Color(0x27AE60));
         btnAutorizar.setForeground(Color.WHITE);
         btnAutorizar.setOpaque(true);
         btnAutorizar.setBorderPainted(false);
         btnAutorizar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnAutorizar.addActionListener(e -> autorizarORechazar(true));
-        JButton btnRechazar = new JButton("Rechazar (cobrar cuota)");
+        JButton btnRechazar = new com.servitech.util.BotonRedondeado("Rechazar (cobrar cuota)");
         btnRechazar.setBackground(new Color(0xE05252));
         btnRechazar.setForeground(Color.WHITE);
         btnRechazar.setOpaque(true);
@@ -110,6 +117,7 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         
         btnRechazar.addActionListener(e -> autorizarORechazar(false));
         JPanel botonesAutorizacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
+        botonesAutorizacion.setOpaque(false);
         botonesAutorizacion.add(btnAutorizar);
         botonesAutorizacion.add(btnRechazar);
         panelAutorizacion.add(botonesAutorizacion, BorderLayout.CENTER);
@@ -198,3 +206,4 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         }
     }
 }
+

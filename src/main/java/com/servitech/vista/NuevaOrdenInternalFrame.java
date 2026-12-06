@@ -6,6 +6,7 @@ import com.servitech.modelo.Cliente;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -40,7 +41,9 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
 
     public NuevaOrdenInternalFrame(MainFrame main) {
         super("Nueva orden de servicio", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarClientes(null);
     }
 
@@ -52,15 +55,15 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
         // --- Panel izquierdo: datos del cliente y equipo ---
-        JPanel izquierda = new JPanel();
+        JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         izquierda.setLayout(new BoxLayout(izquierda, BoxLayout.Y_AXIS));
-        izquierda.setBorder(BorderFactory.createTitledBorder("Datos del cliente y equipo"));
+        izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Datos del cliente y equipo")));
 
         JPanel panelCliente = new JPanel(new BorderLayout(6, 0));
         panelCliente.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         panelCliente.add(new JLabel("Cliente:"), BorderLayout.WEST);
         panelCliente.add(txtBuscarCliente, BorderLayout.CENTER);
-        JButton btnBuscarCliente = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        JButton btnBuscarCliente = new com.servitech.util.BotonRedondeado("Buscar", Iconos.archivo("buscar.png"));
         btnBuscarCliente.addActionListener(e -> cargarClientes(txtBuscarCliente.getText()));
         panelCliente.add(btnBuscarCliente, BorderLayout.EAST);
         // Evento de teclado: Enter en el campo de cliente ejecuta la busqueda
@@ -70,6 +73,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             }
         });
         izquierda.add(panelCliente);
+        izquierda.add(Box.createVerticalStrut(8));
         comboClientes.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         izquierda.add(comboClientes);
         izquierda.add(Box.createVerticalStrut(10));
@@ -79,9 +83,10 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         izquierda.add(etiquetaCampo("N/S de serie (opcional)", txtNumeroSerie));
 
         izquierda.add(new JLabel("Falla reportada:"));
+        izquierda.add(Box.createVerticalStrut(4));
         txtFalla.setLineWrap(true);
         txtFalla.setWrapStyleWord(true);
-        JScrollPane scrollFalla = new JScrollPane(txtFalla);
+        JScrollPane scrollFalla = new com.servitech.util.DesplazamientoRedondeado(txtFalla);
         scrollFalla.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
         izquierda.add(scrollFalla);
         izquierda.add(Box.createVerticalStrut(8));
@@ -96,9 +101,9 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         add(izquierda, BorderLayout.CENTER);
 
         // --- Panel derecho: resumen y acciones ---
-        JPanel derecha = new JPanel();
+        JPanel derecha = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         derecha.setLayout(new BoxLayout(derecha, BoxLayout.Y_AXIS));
-        derecha.setBorder(BorderFactory.createTitledBorder("Resumen y acciones"));
+        derecha.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen y acciones")));
         derecha.setPreferredSize(new Dimension(260, 0));
 
         derecha.add(new JLabel("Folio generado:"));
@@ -114,14 +119,14 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         derecha.add(etiquetaCampo("Costo de revision (si el cliente rechaza)", txtCuotaRevision));
         derecha.add(Box.createVerticalStrut(16));
 
-        JButton btnGenerar = new JButton("<html>Generar folio y<br>comprobante</html>", IconUtil.icono("guardar.png"));
+        JButton btnGenerar = new com.servitech.util.BotonRedondeado("<html>Generar folio y<br>comprobante</html>", Iconos.archivo("guardar.png"));
         btnGenerar.setBackground(new Color(0x27AE60));
         btnGenerar.setForeground(Color.WHITE);
         btnGenerar.setOpaque(true);
         btnGenerar.setBorderPainted(false);
         btnGenerar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGenerar.addActionListener(e -> generarOrden());
-        JButton btnCancelar = new JButton("Cancelar");
+        JButton btnCancelar = new com.servitech.util.BotonRedondeado("Cancelar");
         btnCancelar.addActionListener(e -> limpiar());
         derecha.add(btnGenerar);
         derecha.add(Box.createVerticalStrut(6));
@@ -135,7 +140,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         JLabel l = new JLabel(texto);
-        l.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         p.add(l, BorderLayout.NORTH);
         p.add(comp, BorderLayout.CENTER);
         comp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
@@ -205,3 +210,4 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         lblFolioGenerado.setText("(se genera al guardar)");
     }
 }
+

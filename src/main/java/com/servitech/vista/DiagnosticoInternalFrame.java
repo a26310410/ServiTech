@@ -11,6 +11,7 @@ import com.servitech.modelo.Usuario;
 import com.servitech.util.ColaEquiposPendientes;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -55,8 +56,10 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
 
     public DiagnosticoInternalFrame(MainFrame main, Usuario usuario) {
         super("Diagnostico y reparacion", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         this.usuarioActual = usuario;
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTecnico();
         cargarCola();
     }
@@ -69,22 +72,22 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
         // --- Izquierda: cola de equipos pendientes ---
-        JPanel izquierda = new JPanel(new BorderLayout(6, 6));
+        JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
         izquierda.setPreferredSize(new Dimension(330, 0));
-        izquierda.setBorder(BorderFactory.createTitledBorder("Equipos pendientes (Cola FIFO)"));
-        tablaPendientes.setRowHeight(22);
+        izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Equipos pendientes (Cola FIFO)")));
+        tablaPendientes.setRowHeight(30);
         tablaPendientes.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) seleccionarDeTabla();
             }
         });
-        izquierda.add(new JScrollPane(tablaPendientes), BorderLayout.CENTER);
+        izquierda.add(new com.servitech.util.DesplazamientoRedondeado(tablaPendientes), BorderLayout.CENTER);
 
         JPanel panelCola = new JPanel(new BorderLayout(4, 4));
         panelCola.add(lblContadorCola, BorderLayout.NORTH);
-        JButton btnAtenderSiguiente = new JButton("Atender siguiente de la cola");
+        JButton btnAtenderSiguiente = new com.servitech.util.BotonRedondeado("Atender siguiente de la cola");
         btnAtenderSiguiente.addActionListener(e -> atenderSiguiente());
-        JButton btnRefrescarCola = new JButton("Actualizar cola", IconUtil.icono("refrescar.png"));
+        JButton btnRefrescarCola = new com.servitech.util.BotonRedondeado("Actualizar cola", Iconos.archivo("refrescar.png"));
         btnRefrescarCola.addActionListener(e -> cargarCola());
         JPanel botonesCola = new JPanel(new GridLayout(2, 1, 0, 4));
         botonesCola.add(btnAtenderSiguiente);
@@ -94,9 +97,9 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         add(izquierda, BorderLayout.WEST);
 
         // --- Centro: diagnostico de la orden seleccionada ---
-        JPanel centro = new JPanel();
+        JPanel centro = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         centro.setLayout(new BoxLayout(centro, BoxLayout.Y_AXIS));
-        centro.setBorder(BorderFactory.createTitledBorder("Diagnostico de la orden"));
+        centro.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Diagnostico de la orden")));
 
         lblTituloOrden.setFont(new Font("SansSerif", Font.BOLD, 14));
         lblTituloOrden.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -106,7 +109,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         centro.add(new JLabel("Diagnostico tecnico:"));
         txtDiagnostico.setLineWrap(true);
         txtDiagnostico.setWrapStyleWord(true);
-        JScrollPane scrollDiag = new JScrollPane(txtDiagnostico);
+        JScrollPane scrollDiag = new com.servitech.util.DesplazamientoRedondeado(txtDiagnostico);
         scrollDiag.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
         centro.add(scrollDiag);
         centro.add(Box.createVerticalStrut(8));
@@ -120,17 +123,18 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
 
         centro.add(new JLabel("Refacciones asociadas:"));
         JTable tablaRefacciones = new JTable(modeloRefaccionesAsociadas);
-        tablaRefacciones.setRowHeight(20);
-        JScrollPane scrollRef = new JScrollPane(tablaRefacciones);
+        tablaRefacciones.setRowHeight(30);
+        JScrollPane scrollRef = new com.servitech.util.DesplazamientoRedondeado(tablaRefacciones);
         scrollRef.setPreferredSize(new Dimension(0, 100));
         centro.add(scrollRef);
+        centro.add(Box.createVerticalStrut(8));
 
         JPanel panelAsociar = new JPanel(new BorderLayout(6, 0));
         panelAsociar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         panelAsociar.add(comboRefacciones, BorderLayout.CENTER);
         txtCantidad.setPreferredSize(new Dimension(50, 24));
         panelAsociar.add(txtCantidad, BorderLayout.EAST);
-        JButton btnAsociar = new JButton("+ Asociar refaccion", IconUtil.icono("agregar.png"));
+        JButton btnAsociar = new com.servitech.util.BotonRedondeado("+ Asociar refaccion", Iconos.archivo("agregar.png"));
         btnAsociar.addActionListener(e -> asociarRefaccion());
         JPanel panelAsociarCompleto = new JPanel(new BorderLayout(6, 0));
         panelAsociarCompleto.add(panelAsociar, BorderLayout.CENTER);
@@ -140,14 +144,14 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         centro.add(Box.createVerticalStrut(10));
 
         JPanel panelBotonesFinales = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        JButton btnGuardar = new JButton("Guardar diagnostico", IconUtil.icono("guardar.png"));
+        JButton btnGuardar = new com.servitech.util.BotonRedondeado("Guardar diagnostico", Iconos.archivo("guardar.png"));
         btnGuardar.setBackground(new Color(0x27AE60));
         btnGuardar.setForeground(Color.WHITE);
         btnGuardar.setOpaque(true);
         btnGuardar.setBorderPainted(false);
         btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGuardar.addActionListener(e -> guardarDiagnostico());
-        JButton btnImprimir = new JButton("Imprimir orden interna");
+        JButton btnImprimir = new com.servitech.util.BotonRedondeado("Imprimir orden interna");
         btnImprimir.addActionListener(e -> JOptionPane.showMessageDialog(this,
                 "Se genero la orden interna de trabajo para " + (ordenSeleccionada != null ? ordenSeleccionada.getFolio() : ""),
                 "Documento generado", JOptionPane.INFORMATION_MESSAGE));
@@ -166,7 +170,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         JPanel p = new JPanel(new BorderLayout());
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         JLabel l = new JLabel(texto);
-        l.setFont(new Font("SansSerif", Font.PLAIN, 11));
+        l.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         comp.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         p.add(l, BorderLayout.NORTH);
         p.add(comp, BorderLayout.CENTER);
@@ -296,3 +300,4 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         }
     }
 }
+

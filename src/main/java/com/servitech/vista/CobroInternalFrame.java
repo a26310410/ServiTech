@@ -5,6 +5,7 @@ import com.servitech.modelo.DetalleOrden;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
+import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -35,7 +36,9 @@ public class CobroInternalFrame extends JInternalFrame {
 
     public CobroInternalFrame(MainFrame main) {
         super("Cierre de orden y entrega", true, true, true, true);
+        setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
+        com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
     }
 
     private void construirInterfaz() {
@@ -48,7 +51,7 @@ public class CobroInternalFrame extends JInternalFrame {
         JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
         panelBusqueda.add(new JLabel("Folio de la orden:"), BorderLayout.WEST);
         panelBusqueda.add(txtFolio, BorderLayout.CENTER);
-        JButton btnBuscar = new JButton("Buscar", IconUtil.icono("buscar.png"));
+        JButton btnBuscar = new com.servitech.util.BotonRedondeado("Buscar", Iconos.archivo("buscar.png"));
         btnBuscar.addActionListener(e -> buscarOrden());
         panelBusqueda.add(btnBuscar, BorderLayout.EAST);
         txtFolio.addKeyListener(new KeyAdapter() {
@@ -58,11 +61,11 @@ public class CobroInternalFrame extends JInternalFrame {
         });
         add(panelBusqueda, BorderLayout.NORTH);
 
-        JPanel izquierda = new JPanel(new BorderLayout(6, 6));
-        izquierda.setBorder(BorderFactory.createTitledBorder("Resumen de costos"));
+        JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
+        izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen de costos")));
         JTable tablaCostos = new JTable(modeloCostos);
-        tablaCostos.setRowHeight(22);
-        izquierda.add(new JScrollPane(tablaCostos), BorderLayout.CENTER);
+        tablaCostos.setRowHeight(30);
+        izquierda.add(new com.servitech.util.DesplazamientoRedondeado(tablaCostos), BorderLayout.CENTER);
 
         JPanel panelTotal = new JPanel(new BorderLayout());
         JLabel lblTituloTotal = new JLabel("Total a pagar:");
@@ -73,8 +76,8 @@ public class CobroInternalFrame extends JInternalFrame {
         panelTotal.add(lblTotal, BorderLayout.EAST);
         izquierda.add(panelTotal, BorderLayout.NORTH);
 
-        JPanel panelPago = new JPanel();
-        panelPago.setBorder(BorderFactory.createTitledBorder("Metodo de pago"));
+        JPanel panelPago = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
+        panelPago.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Metodo de pago")));
         ButtonGroup grupo = new ButtonGroup();
         grupo.add(rbEfectivo); grupo.add(rbTarjeta); grupo.add(rbTransferencia);
         panelPago.add(rbEfectivo); panelPago.add(rbTarjeta); panelPago.add(rbTransferencia);
@@ -82,14 +85,14 @@ public class CobroInternalFrame extends JInternalFrame {
 
         add(izquierda, BorderLayout.CENTER);
 
-        JPanel derecha = new JPanel(new BorderLayout(6, 6));
+        JPanel derecha = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
         derecha.setPreferredSize(new Dimension(300, 0));
-        derecha.setBorder(BorderFactory.createTitledBorder("Comprobante de entrega"));
+        derecha.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Comprobante de entrega")));
         txtComprobante.setEditable(false);
         txtComprobante.setFont(new Font("Monospaced", Font.PLAIN, 12));
-        derecha.add(new JScrollPane(txtComprobante), BorderLayout.CENTER);
+        derecha.add(new com.servitech.util.DesplazamientoRedondeado(txtComprobante), BorderLayout.CENTER);
 
-        JButton btnRegistrar = new JButton("Registrar pago y generar recibo", IconUtil.icono("cobro.png"));
+        JButton btnRegistrar = new com.servitech.util.BotonRedondeado("Registrar pago y generar recibo", Iconos.archivo("cobro.png"));
         btnRegistrar.setBackground(new Color(0x27AE60));
         btnRegistrar.setForeground(Color.WHITE);
         btnRegistrar.setOpaque(true);
@@ -162,3 +165,4 @@ public class CobroInternalFrame extends JInternalFrame {
         }
     }
 }
+
