@@ -19,8 +19,6 @@ public class OrdenServicio {
     private String estado;
     private double costoTotal;
 
-    // Datos adicionales necesarios para el flujo del taller (no estan en el
-    // diagrama minimo de 5 clases, pero son requeridos por la propuesta/diseno).
     private int idCliente;
     private Cliente cliente;
     private Integer idTecnico;
@@ -32,7 +30,7 @@ public class OrdenServicio {
     private double costoManoObra;
     private String metodoPago;
     private LocalDateTime fechaEntrega;
-    
+
     private double cuotaRevision = 150.00;
 
     public double getCuotaRevision() { return cuotaRevision; }
@@ -116,10 +114,14 @@ public class OrdenServicio {
     }
 
     /**
-     * Operacion del diagrama de clases: calcula el costo total de la orden
-     * sumando la mano de obra y el subtotal de cada refaccion utilizada.
+     * Operacion del diagrama de clases: calcula el costo total de la orden.
+     * Si la orden fue rechazada, el costo total corresponde a la cuota de revision.
      */
     public double calcularCosto() {
+        if ("Rechazado".equalsIgnoreCase(this.estado)) {
+            this.costoTotal = this.cuotaRevision;
+            return this.costoTotal;
+        }
         double total = costoManoObra;
         for (DetalleOrden d : detalles) {
             total += d.calcularSubtotal();

@@ -38,15 +38,22 @@ public class OrdenController {
     }
 
     /** Autoriza o rechaza el presupuesto de reparacion (RQF09, RQF10). */
-   public void registrarAutorizacion(OrdenServicio orden, boolean autoriza, double cuotaRevision) throws SQLException {
-    if (autoriza) {
-        orden.cambiarEstado("En reparacion");
-    } else {
-        orden.setCostoTotal(cuotaRevision);
-        ordenDAO.actualizarCostoTotal(orden); // <-- nuevo: persistir la cuota
-        orden.cambiarEstado("Rechazado");
+    public void registrarAutorizacion(OrdenServicio orden, boolean autoriza, double cuotaRevision) throws SQLException {
+        if (autoriza) {
+            orden.cambiarEstado("En reparacion");
+        } else {
+            if (cuotaRevision < 0) {
+                throw new IllegalArgumentException("La cuota de revision no puede ser negativa.");
+            }
+            LocalDateTime ahora = LocalDateTime.now();
+            orden.setCuotaRevision(cuotaRevision);
+            orden.setCostoTotal(cuotaRevision);
+            orden.setEstado("Rechazado");
+            orden.setFechaEntrega(ahora);
+            ordenDAO.registrarRechazo(orden);
+            historialDAO.insertar(orden.getIdOrden(), "Rechazado", ahora);
+        }
     }
-}
 
     /** Llena la Cola de equipos pendientes con las ordenes aun no finalizadas. */
     public void cargarPendientes(ColaEquiposPendientes cola) throws SQLException {
@@ -69,7 +76,17 @@ public class OrdenController {
         historialDAO.eliminarUltimo(orden.getIdOrden());
         HistorialEstado anterior = pila.verUltimo();
         orden.setEstado(anterior.getEstado());
-        ordenDAO.actualizarEstado(orden);
+
+        // Si se revierte un cierre ("Entregado" o "Rechazado"), se limpia la fecha de entrega
+        // para que deje de contarse en los ingresos del dia y se recalcula el costo estimado.
+        if (!"Entregado".equalsIgnoreCase(orden.getEstado())
+                && !"Rechazado".equalsIgnoreCase(orden.getEstado())) {
+            orden.setFechaEntrega(null);
+            orden.setMetodoPago(null);
+            orden.setDetalles(listarDetalles(orden.getIdOrden()));
+            orden.calcularCosto();
+        }
+        ordenDAO.actualizarTrasDeshacer(orden);
     }
 
     /** Asocia una refaccion a la orden, descuenta inventario y recalcula el costo total (RQF17, RQF19). */
@@ -91,23 +108,27 @@ public class OrdenController {
     }
 
     /** Guarda el diagnostico tecnico y recalcula el costo total de la orden (RQF14-RQF16). */
-   public void guardarDiagnostico(Tecnico tecnico, OrdenServicio orden, String diagnostico, double manoObra, String nuevoEstado) throws SQLException {
-    tecnico.diagnosticarEquipo(orden, diagnostico, manoObra);
-    orden.setDetalles(listarDetalles(orden.getIdOrden()));
-    orden.calcularCosto();
-    ordenDAO.actualizarCostoTotal(orden); // <-- reemplaza el actualizarEstado() que no hacía nada útil aquí
-    orden.cambiarEstado(nuevoEstado);
-}
+    public void guardarDiagnostico(Tecnico tecnico, OrdenServicio orden, String diagnostico, double manoObra, String nuevoEstado) throws SQLException {
+        tecnico.diagnosticarEquipo(orden, diagnostico, manoObra);
+        orden.setDetalles(listarDetalles(orden.getIdOrden()));
+        orden.calcularCosto();
+        ordenDAO.actualizarCostoTotal(orden);
+        orden.cambiarEstado(nuevoEstado);
+    }
 
     /** Cierra la orden cobrando el total y formalizando la entrega (RQF11, RQF12). */
     public void cobrarYEntregar(OrdenServicio orden, String metodoPago) throws SQLException {
         orden.setDetalles(listarDetalles(orden.getIdOrden()));
         orden.calcularCosto();
         orden.setMetodoPago(metodoPago);
-        orden.setEstado("Entregado");
-        orden.setFechaEntrega(LocalDateTime.now());
+        if (!"Rechazado".equalsIgnoreCase(orden.getEstado())) {
+            orden.setEstado("Entregado");
+        }
+        if (orden.getFechaEntrega() == null) {
+            orden.setFechaEntrega(LocalDateTime.now());
+        }
         ordenDAO.registrarCobroYEntrega(orden);
-        historialDAO.insertar(orden.getIdOrden(), "Entregado", orden.getFechaEntrega());
+        historialDAO.insertar(orden.getIdOrden(), orden.getEstado(), orden.getFechaEntrega());
     }
 
     public List<OrdenServicio> listarRecientes(int limite) throws SQLException {

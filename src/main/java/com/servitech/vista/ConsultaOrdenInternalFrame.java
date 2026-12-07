@@ -3,12 +3,16 @@ package com.servitech.vista;
 import com.servitech.controlador.OrdenController;
 import com.servitech.modelo.HistorialEstado;
 import com.servitech.modelo.OrdenServicio;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
+import com.servitech.util.GeneradorReportePDF;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
 import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
+import java.io.File;
 import java.util.Iterator;
 import javax.swing.*;
 
@@ -16,8 +20,8 @@ import javax.swing.*;
  * 3.5 Consulta y seguimiento de orden por folio.
  * Localiza una orden por folio (RQF08) y muestra su linea de tiempo usando
  * la ESTRUCTURA DE DATOS "Pila" (el estado mas reciente queda hasta arriba).
- * Desde aqui se autoriza/rechaza el presupuesto (RQF09, RQF10) y se puede
- * deshacer el ultimo cambio de estado registrado.
+ * Desde aqui se autoriza/rechaza el presupuesto (RQF09, RQF10), se deshace
+ * el ultimo cambio de estado y se imprime la orden en PDF una vez entregada.
  */
 public class ConsultaOrdenInternalFrame extends JInternalFrame {
 
@@ -34,6 +38,11 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
     private final JList<String> listaLinea = new JList<>(modeloLinea);
     private final JLabel lblCosto = new JLabel("-");
 
+    private JButton btnDeshacer;
+    private JButton btnAutorizar;
+    private JButton btnRechazar;
+    private JButton btnImprimirOrden;
+
     private OrdenServicio ordenActual;
 
     public ConsultaOrdenInternalFrame(MainFrame main) {
@@ -41,10 +50,12 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
+
+        EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.CLIENTES);
     }
 
     private void construirInterfaz() {
-        setSize(780, 520);
+        setSize(680, 460);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -92,7 +103,8 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         panelLinea.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10),
                 BorderFactory.createTitledBorder("Linea de tiempo (estructura Pila: el mas reciente arriba)")));
         panelLinea.add(new com.servitech.util.DesplazamientoRedondeado(listaLinea), BorderLayout.CENTER);
-        JButton btnDeshacer = new com.servitech.util.BotonRedondeado("Deshacer ultimo cambio de estado");
+        btnDeshacer = new com.servitech.util.BotonRedondeado("Deshacer ultimo cambio de estado");
+        btnDeshacer.setEnabled(false);
         btnDeshacer.addActionListener(e -> deshacerUltimoCambio());
         panelLinea.add(btnDeshacer, BorderLayout.SOUTH);
         centro.add(panelLinea);
@@ -100,26 +112,41 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         add(centro, BorderLayout.CENTER);
 
         JPanel panelAutorizacion = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
-        panelAutorizacion.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Autorizacion del presupuesto")));
-        JButton btnAutorizar = new com.servitech.util.BotonRedondeado("Autorizar reparacion");
+        panelAutorizacion.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Acciones de la orden")));
+
+        btnAutorizar = new com.servitech.util.BotonRedondeado("Autorizar reparacion");
         btnAutorizar.setBackground(new Color(0x27AE60));
         btnAutorizar.setForeground(Color.WHITE);
         btnAutorizar.setOpaque(true);
         btnAutorizar.setBorderPainted(false);
         btnAutorizar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnAutorizar.setEnabled(false);
         btnAutorizar.addActionListener(e -> autorizarORechazar(true));
-        JButton btnRechazar = new com.servitech.util.BotonRedondeado("Rechazar (cobrar cuota)");
+
+        btnRechazar = new com.servitech.util.BotonRedondeado("Rechazar (cobrar cuota)");
         btnRechazar.setBackground(new Color(0xE05252));
         btnRechazar.setForeground(Color.WHITE);
         btnRechazar.setOpaque(true);
         btnRechazar.setBorderPainted(false);
         btnRechazar.setFont(new Font("SansSerif", Font.BOLD, 13));
-        
+        btnRechazar.setEnabled(false);
         btnRechazar.addActionListener(e -> autorizarORechazar(false));
+
+        btnImprimirOrden = new com.servitech.util.BotonRedondeado("Imprimir orden (PDF)");
+        btnImprimirOrden.setBackground(new Color(0x1B3A6B));
+        btnImprimirOrden.setForeground(Color.WHITE);
+        btnImprimirOrden.setOpaque(true);
+        btnImprimirOrden.setBorderPainted(false);
+        btnImprimirOrden.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnImprimirOrden.setEnabled(false);
+        btnImprimirOrden.setToolTipText("Disponible cuando la orden esté en estado Entregado");
+        btnImprimirOrden.addActionListener(e -> imprimirOrdenPDF());
+
         JPanel botonesAutorizacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
         botonesAutorizacion.setOpaque(false);
         botonesAutorizacion.add(btnAutorizar);
         botonesAutorizacion.add(btnRechazar);
+        botonesAutorizacion.add(btnImprimirOrden);
         panelAutorizacion.add(botonesAutorizacion, BorderLayout.CENTER);
         add(panelAutorizacion, BorderLayout.SOUTH);
     }
@@ -130,6 +157,7 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         try {
             ordenActual = ordenController.buscarPorFolio(folio);
             if (ordenActual == null) {
+                limpiarVista();
                 JOptionPane.showMessageDialog(this, "No se encontro ninguna orden con el folio " + folio,
                         "Sin resultados", JOptionPane.WARNING_MESSAGE);
                 return;
@@ -141,25 +169,50 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         }
     }
 
+    private void limpiarVista() {
+        lblCliente.setText("-");
+        lblEquipo.setText("-");
+        lblFalla.setText("-");
+        lblFechaIngreso.setText("-");
+        lblEstadoActual.setText("-");
+        lblCosto.setText("-");
+        modeloLinea.clear();
+        btnAutorizar.setEnabled(false);
+        btnRechazar.setEnabled(false);
+        btnImprimirOrden.setEnabled(false);
+        btnDeshacer.setEnabled(false);
+    }
+
+    /** Recarga en vivo los datos de la orden consultada cuando otra ventana modifica ordenes. */
+    private void refrescarOrdenActual() {
+        if (ordenActual == null) return;
+        try {
+            OrdenServicio actualizada = ordenController.buscarPorFolio(ordenActual.getFolio());
+            if (actualizada != null) {
+                ordenActual = actualizada;
+                mostrarOrden();
+            }
+        } catch (Exception ignored) { }
+    }
+
     private void mostrarOrden() {
         lblCliente.setText(ordenActual.getCliente().getNombreCompleto());
         lblEquipo.setText(ordenActual.getTipoEquipo() + " - " + ordenActual.getMarcaModelo());
         lblFalla.setText(ordenActual.getFallaReportada());
         lblFechaIngreso.setText(Formato.fechaHora(ordenActual.getFechaIngreso()));
         lblEstadoActual.setText(ordenActual.getEstado());
-        
+
         if (ordenActual.getCostoTotal() > 0) {
-        lblCosto.setText(Formato.moneda(ordenActual.getCostoTotal()));
-    } else if (ordenActual.getCostoManoObra() > 0) {
-        lblCosto.setText(Formato.moneda(ordenActual.getCostoManoObra()) + " (estimado, falta cobro final)");
-    } else {
-        lblCosto.setText("Aún no enviada a diagnóstico");
-    }
+            lblCosto.setText(Formato.moneda(ordenActual.getCostoTotal()));
+        } else if (ordenActual.getCostoManoObra() > 0) {
+            lblCosto.setText(Formato.moneda(ordenActual.getCostoManoObra()) + " (estimado, falta cobro final)");
+        } else {
+            lblCosto.setText("Aún no enviada a diagnóstico");
+        }
 
         try {
             ordenController.cargarHistorial(pilaHistorial, ordenActual.getIdOrden());
             modeloLinea.clear();
-            // La pila ya tiene el mas reciente hasta arriba; se recorre tal cual (LIFO).
             Iterator<HistorialEstado> it = pilaHistorial.obtenerPila().iterator();
             while (it.hasNext()) {
                 HistorialEstado h = it.next();
@@ -169,6 +222,30 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
             JOptionPane.showMessageDialog(this, "No se pudo cargar el historial:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
+
+        actualizarEstadoBotones();
+    }
+
+    private void actualizarEstadoBotones() {
+        String estado = ordenActual.getEstado() != null ? ordenActual.getEstado() : "";
+        boolean pendienteAutorizacion = "En diagnostico".equalsIgnoreCase(estado)
+                || "Esperando autorizacion".equalsIgnoreCase(estado)
+                || "Esperando pieza".equalsIgnoreCase(estado);
+        boolean yaEntregada = "Entregado".equalsIgnoreCase(estado);
+
+        btnAutorizar.setEnabled(pendienteAutorizacion);
+        btnRechazar.setEnabled(pendienteAutorizacion);
+        btnImprimirOrden.setEnabled(yaEntregada);
+        btnDeshacer.setEnabled(pilaHistorial.tamanio() >= 2);
+
+        String avisoAutorizacion = "Recibido".equalsIgnoreCase(estado)
+                ? "Disponible una vez que el equipo pase a diagnóstico"
+                : null;
+        btnAutorizar.setToolTipText(avisoAutorizacion);
+        btnRechazar.setToolTipText(avisoAutorizacion);
+        btnImprimirOrden.setToolTipText(yaEntregada
+                ? "Generar documento PDF de la orden entregada"
+                : "Disponible cuando la orden esté en estado Entregado");
     }
 
     private void autorizarORechazar(boolean autoriza) {
@@ -185,11 +262,11 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
                 cuota = Double.parseDouble(txt.trim());
             }
             ordenController.registrarAutorizacion(ordenActual, autoriza, cuota);
+            EventosSistema.notificar(Tema.ORDENES);
             JOptionPane.showMessageDialog(this,
                     autoriza ? "Reparacion autorizada. La orden pasa a En reparacion."
                              : "Reparacion rechazada. Se aplico la cuota de revision.",
                     "Actualizado", JOptionPane.INFORMATION_MESSAGE);
-            mostrarOrden();
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "El monto ingresado no es valido.", "Error", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -202,9 +279,9 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         if (ordenActual == null) return;
         try {
             ordenController.deshacerUltimoCambio(pilaHistorial, ordenActual);
+            EventosSistema.notificar(Tema.ORDENES);
             JOptionPane.showMessageDialog(this, "Se deshizo el ultimo cambio de estado.",
                     "Listo", JOptionPane.INFORMATION_MESSAGE);
-            mostrarOrden();
         } catch (IllegalStateException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "No disponible", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -212,5 +289,38 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
-}
 
+    private void imprimirOrdenPDF() {
+        if (ordenActual == null || !"Entregado".equalsIgnoreCase(ordenActual.getEstado())) {
+            JOptionPane.showMessageDialog(this, "Solo se puede imprimir cuando la orden ya fue entregada.",
+                    "No disponible", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JFileChooser selector = new JFileChooser();
+        selector.setDialogTitle("Guardar orden de servicio en PDF");
+        selector.setSelectedFile(new File("Orden_" + ordenActual.getFolio() + ".pdf"));
+        if (selector.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+
+        File destino = selector.getSelectedFile();
+        if (!destino.getName().toLowerCase().endsWith(".pdf")) {
+            destino = new File(destino.getParentFile(), destino.getName() + ".pdf");
+        }
+
+        try {
+            // Carga las refacciones asociadas antes de generar el PDF
+            ordenActual.setDetalles(ordenController.listarDetalles(ordenActual.getIdOrden()));
+            GeneradorReportePDF.generarOrdenInterna(ordenActual, destino);
+
+            int abrir = JOptionPane.showConfirmDialog(this,
+                    "PDF generado en:\n" + destino.getAbsolutePath() + "\n\n¿Deseas abrirlo ahora?",
+                    "Documento generado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            if (abrir == JOptionPane.YES_OPTION && Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(destino);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}

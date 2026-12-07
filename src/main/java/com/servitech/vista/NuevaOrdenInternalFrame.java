@@ -4,6 +4,8 @@ import com.servitech.controlador.ClienteController;
 import com.servitech.controlador.OrdenController;
 import com.servitech.modelo.Cliente;
 import com.servitech.modelo.OrdenServicio;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
@@ -45,10 +47,12 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarClientes(null);
+
+        EventosSistema.suscribir(this, () -> cargarClientes(txtBuscarCliente.getText()), Tema.CLIENTES);
     }
 
     private void construirInterfaz() {
-        setSize(880, 480);
+        setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -66,7 +70,6 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         JButton btnBuscarCliente = new com.servitech.util.BotonRedondeado("Buscar", Iconos.archivo("buscar.png"));
         btnBuscarCliente.addActionListener(e -> cargarClientes(txtBuscarCliente.getText()));
         panelCliente.add(btnBuscarCliente, BorderLayout.EAST);
-        // Evento de teclado: Enter en el campo de cliente ejecuta la busqueda
         txtBuscarCliente.addKeyListener(new KeyAdapter() {
             @Override public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) cargarClientes(txtBuscarCliente.getText());
@@ -104,7 +107,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         JPanel derecha = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         derecha.setLayout(new BoxLayout(derecha, BoxLayout.Y_AXIS));
         derecha.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen y acciones")));
-        derecha.setPreferredSize(new Dimension(260, 0));
+        derecha.setPreferredSize(new Dimension(245, 0));
 
         derecha.add(new JLabel("Folio generado:"));
         lblFolioGenerado.setFont(new Font("SansSerif", Font.BOLD, 16));
@@ -116,7 +119,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         derecha.add(lblFechaRecepcion);
         derecha.add(Box.createVerticalStrut(10));
 
-        derecha.add(etiquetaCampo("Costo de revision (si el cliente rechaza)", txtCuotaRevision));
+        derecha.add(etiquetaCampo("Costo de revision (si rechaza)", txtCuotaRevision));
         derecha.add(Box.createVerticalStrut(16));
 
         JButton btnGenerar = new com.servitech.util.BotonRedondeado("<html>Generar folio y<br>comprobante</html>", Iconos.archivo("guardar.png"));
@@ -149,8 +152,20 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
 
     private void cargarClientes(String filtro) {
         try {
+            Cliente previo = (Cliente) comboClientes.getSelectedItem();
+            int idPrevio = (previo != null) ? previo.getIdCliente() : -1;
+
             List<Cliente> lista = clienteController.buscar(filtro);
             comboClientes.setModel(new DefaultComboBoxModel<>(new Vector<>(lista)));
+
+            if (idPrevio != -1) {
+                for (int i = 0; i < lista.size(); i++) {
+                    if (lista.get(i).getIdCliente() == idPrevio) {
+                        comboClientes.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron cargar los clientes:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
@@ -185,16 +200,24 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             if (chkPantallaRayada.isSelected()) condiciones.append("Pantalla rayada; ");
             if (chkSinBateria.isSelected()) condiciones.append("Sin bateria; ");
             orden.setCondicionesIniciales(condiciones.toString());
-                try {
-                    orden.setCuotaRevision(Double.parseDouble(txtCuotaRevision.getText().trim()));
-                } catch (NumberFormatException ex) {
-                    JOptionPane.showMessageDialog(this, "El costo de revisión debe ser un número válido.",
+            try {
+                double cuota = Double.parseDouble(txtCuotaRevision.getText().trim());
+                if (cuota < 0) {
+                    JOptionPane.showMessageDialog(this, "El costo de revisión no puede ser negativo.",
                             "Datos inválidos", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
+                orden.setCuotaRevision(cuota);
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(this, "El costo de revisión debe ser un número válido.",
+                        "Datos inválidos", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
 
             ordenController.crearOrden(orden);
             lblFolioGenerado.setText(orden.getFolio());
+            lblFechaRecepcion.setText(Formato.fechaHora(orden.getFechaIngreso())); // <-- Sincroniza la hora exacta guardada en BD
+            EventosSistema.notificar(Tema.ORDENES);
 
             JOptionPane.showMessageDialog(this,
                     "Orden creada con folio " + orden.getFolio() + ".\nSe genero el comprobante de ingreso para el cliente.",
@@ -215,6 +238,6 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         chkPantallaRayada.setSelected(false);
         chkSinBateria.setSelected(false);
         lblFolioGenerado.setText("(se genera al guardar)");
+        lblFechaRecepcion.setText(Formato.fechaHora(java.time.LocalDateTime.now())); // <-- Refresca el reloj para la siguiente orden
     }
 }
-

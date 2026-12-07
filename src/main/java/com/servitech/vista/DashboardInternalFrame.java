@@ -5,6 +5,8 @@ import com.servitech.controlador.RefaccionController;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.modelo.Refaccion;
 import com.servitech.modelo.Usuario;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
@@ -44,10 +46,12 @@ public class DashboardInternalFrame extends JInternalFrame {
         construirInterfaz(usuario);
         cargarDatos();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this, new Color(0xEEF3F9));
+
+        EventosSistema.suscribir(this, this::cargarDatos, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }
 
     private void construirInterfaz(Usuario usuario) {
-        setSize(980, 590);
+        setSize(820, 500);
         setLayout(new BorderLayout(16, 16));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
@@ -182,6 +186,7 @@ public class DashboardInternalFrame extends JInternalFrame {
             panelRecientes.setPreferredSize(new Dimension(0, alturaTabla + 66));
             panelAlertas.setPreferredSize(new Dimension(230, alturaTabla + 66));
             revalidate();
+            repaint();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudieron cargar los datos del tablero:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
@@ -192,4 +197,3 @@ public class DashboardInternalFrame extends JInternalFrame {
         return 28 + filas * 32;
     }
 }
-

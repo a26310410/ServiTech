@@ -11,31 +11,32 @@ import java.util.List;
 public class OrdenServicioDAO {
 
     /** Crea una nueva orden y le genera un folio tipo OS-0001 a partir del id autogenerado (RQF05, RQF06, RQF07). */
-   public void insertar(OrdenServicio o) throws SQLException {
-    String sql = "INSERT INTO orden_servicio (id_cliente, tipo_equipo, marca_modelo, falla_reportada, "
-            + "condiciones_iniciales, fecha_ingreso, estado, costo_mano_obra, costo_total, cuota_revision) VALUES (?,?,?,?,?,?,?,?,?,?)";
-    try (Connection con = ConexionBD.obtenerConexion();
-         PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-        ps.setInt(1, o.getIdCliente());
-        ps.setString(2, o.getTipoEquipo());
-        ps.setString(3, o.getMarcaModelo());
-        ps.setString(4, o.getFallaReportada());
-        ps.setString(5, o.getCondicionesIniciales());
-        ps.setTimestamp(6, Timestamp.valueOf(o.getFechaIngreso()));
-        ps.setString(7, o.getEstado());
-        ps.setDouble(8, o.getCostoManoObra());
-        ps.setDouble(9, o.getCostoTotal());
-        ps.setDouble(10, o.getCuotaRevision());
-        ps.executeUpdate();
-        try (ResultSet rs = ps.getGeneratedKeys()) {
-            if (rs.next()) {
-                o.setIdOrden(rs.getInt(1));
-                o.setFolio(String.format("OS-%04d", o.getIdOrden()));
+    public void insertar(OrdenServicio o) throws SQLException {
+        String sql = "INSERT INTO orden_servicio (id_cliente, tipo_equipo, marca_modelo, falla_reportada, "
+                + "condiciones_iniciales, fecha_ingreso, estado, costo_mano_obra, costo_total, cuota_revision) VALUES (?,?,?,?,?,?,?,?,?,?)";
+        try (Connection con = ConexionBD.obtenerConexion();
+             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, o.getIdCliente());
+            ps.setString(2, o.getTipoEquipo());
+            ps.setString(3, o.getMarcaModelo());
+            ps.setString(4, o.getFallaReportada());
+            ps.setString(5, o.getCondicionesIniciales());
+            ps.setTimestamp(6, Timestamp.valueOf(o.getFechaIngreso()));
+            ps.setString(7, o.getEstado());
+            ps.setDouble(8, o.getCostoManoObra());
+            ps.setDouble(9, o.getCostoTotal());
+            ps.setDouble(10, o.getCuotaRevision());
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    o.setIdOrden(rs.getInt(1));
+                    o.setFolio(String.format("OS-%04d", o.getIdOrden()));
+                }
             }
         }
+        actualizarFolio(o);
     }
-    actualizarFolio(o);
-}
+
     private void actualizarFolio(OrdenServicio o) throws SQLException {
         String sql = "UPDATE orden_servicio SET folio=? WHERE id_orden=?";
         try (Connection con = ConexionBD.obtenerConexion();
@@ -68,14 +69,50 @@ public class OrdenServicioDAO {
             ps.executeUpdate();
         }
     }
-    
-    /** Persiste el costo total actual (usado al aplicar una cuota de rechazo o recalcular tras diagnostico). */
+
+    /** Persiste el costo total actual tras recalcular diagnostico o refacciones. */
     public void actualizarCostoTotal(OrdenServicio o) throws SQLException {
         String sql = "UPDATE orden_servicio SET costo_total=? WHERE id_orden=?";
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setDouble(1, o.getCostoTotal());
             ps.setInt(2, o.getIdOrden());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Registra el rechazo del presupuesto aplicando la cuota de revision y la fecha de cierre. */
+    public void registrarRechazo(OrdenServicio o) throws SQLException {
+        String sql = "UPDATE orden_servicio SET cuota_revision=?, costo_total=?, estado=?, fecha_entrega=? WHERE id_orden=?";
+        try (Connection con = ConexionBD.obtenerConexion();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setDouble(1, o.getCuotaRevision());
+            ps.setDouble(2, o.getCostoTotal());
+            ps.setString(3, o.getEstado());
+            ps.setTimestamp(4, Timestamp.valueOf(o.getFechaEntrega() != null ? o.getFechaEntrega() : LocalDateTime.now()));
+            ps.setInt(5, o.getIdOrden());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Actualiza estado, costo total y limpia entrega/pago cuando se deshace un cierre. */
+    public void actualizarTrasDeshacer(OrdenServicio o) throws SQLException {
+        String sql = "UPDATE orden_servicio SET estado=?, costo_total=?, fecha_entrega=?, metodo_pago=? WHERE id_orden=?";
+        try (Connection con = ConexionBD.obtenerConexion();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, o.getEstado());
+            ps.setDouble(2, o.getCostoTotal());
+            if (o.getFechaEntrega() != null) {
+                ps.setTimestamp(3, Timestamp.valueOf(o.getFechaEntrega()));
+            } else {
+                ps.setNull(3, Types.TIMESTAMP);
+            }
+            if (o.getMetodoPago() != null) {
+                ps.setString(4, o.getMetodoPago());
+            } else {
+                ps.setNull(4, Types.VARCHAR);
+            }
+            ps.setInt(5, o.getIdOrden());
             ps.executeUpdate();
         }
     }
@@ -164,7 +201,8 @@ public class OrdenServicioDAO {
     }
 
     public double sumarIngresosDelDia() throws SQLException {
-        String sql = "SELECT COALESCE(SUM(costo_total),0) FROM orden_servicio WHERE DATE(fecha_entrega) = CURDATE()";
+        String sql = "SELECT COALESCE(SUM(costo_total),0) FROM orden_servicio "
+                + "WHERE estado IN ('Entregado', 'Rechazado') AND DATE(fecha_entrega) = CURDATE()";
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {

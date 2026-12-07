@@ -2,6 +2,8 @@ package com.servitech.vista;
 
 import com.servitech.controlador.ClienteController;
 import com.servitech.modelo.Cliente;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
@@ -40,10 +42,12 @@ public class ClientesInternalFrame extends JInternalFrame {
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTabla(null);
+
+        EventosSistema.suscribir(this, () -> cargarTabla(txtBuscar.getText()), Tema.CLIENTES);
     }
 
     private void construirInterfaz() {
-        setSize(880, 500);
+        setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -57,7 +61,6 @@ public class ClientesInternalFrame extends JInternalFrame {
         btnBuscar.addActionListener(e -> cargarTabla(txtBuscar.getText()));
         panelBusqueda.add(btnBuscar, BorderLayout.EAST);
 
-        // Evento de teclado: Enter en el campo de busqueda ejecuta la busqueda
         txtBuscar.addKeyListener(new KeyAdapter() {
             @Override public void keyReleased(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) cargarTabla(txtBuscar.getText());
@@ -69,7 +72,6 @@ public class ClientesInternalFrame extends JInternalFrame {
         // --- Tabla de clientes ---
         tabla.setRowHeight(30);
         tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
-        // Evento de mouse: doble clic sobre una fila carga el cliente en el formulario para editarlo
         tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) cargarSeleccionEnFormulario();
@@ -87,14 +89,13 @@ public class ClientesInternalFrame extends JInternalFrame {
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(10, 12, 12, 12),
                 BorderFactory.createTitledBorder("Datos del cliente")));
-        form.setPreferredSize(new Dimension(280, 0));
+        form.setPreferredSize(new Dimension(260, 0));
 
         form.add(campo("Nombre completo", txtNombre));
         form.add(campo("Telefono", txtTelefono));
         form.add(campo("Correo electronico", txtCorreo));
         form.add(Box.createVerticalStrut(10));
 
-        // Evento de teclado: solo permitir digitos, espacios y '+' en telefono
         txtTelefono.addKeyListener(new KeyAdapter() {
             @Override public void keyTyped(KeyEvent e) {
                 char c = e.getKeyChar();
@@ -189,7 +190,7 @@ public class ClientesInternalFrame extends JInternalFrame {
             JOptionPane.showMessageDialog(this, "Cliente guardado correctamente.",
                     "Exito", JOptionPane.INFORMATION_MESSAGE);
             limpiarFormulario();
-            cargarTabla(null);
+            EventosSistema.notificar(Tema.CLIENTES);
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -211,11 +212,10 @@ public class ClientesInternalFrame extends JInternalFrame {
         try {
             controlador.eliminar(clienteSeleccionado.getIdCliente());
             limpiarFormulario();
-            cargarTabla(null);
+            EventosSistema.notificar(Tema.CLIENTES);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo eliminar (puede tener ordenes asociadas):\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 }
-

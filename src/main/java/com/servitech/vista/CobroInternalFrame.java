@@ -3,6 +3,8 @@ package com.servitech.vista;
 import com.servitech.controlador.OrdenController;
 import com.servitech.modelo.DetalleOrden;
 import com.servitech.modelo.OrdenServicio;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
@@ -31,6 +33,7 @@ public class CobroInternalFrame extends JInternalFrame {
     private final JRadioButton rbTarjeta = new JRadioButton("Tarjeta");
     private final JRadioButton rbTransferencia = new JRadioButton("Transferencia");
     private final JTextArea txtComprobante = new JTextArea(12, 24);
+    private JButton btnRegistrar;
 
     private OrdenServicio ordenActual;
 
@@ -39,10 +42,12 @@ public class CobroInternalFrame extends JInternalFrame {
         setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
+
+        EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }
 
     private void construirInterfaz() {
-        setSize(820, 500);
+        setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -70,7 +75,7 @@ public class CobroInternalFrame extends JInternalFrame {
         JPanel panelTotal = new JPanel(new BorderLayout());
         JLabel lblTituloTotal = new JLabel("Total a pagar:");
         lblTituloTotal.setFont(new Font("SansSerif", Font.BOLD, 13));
-        lblTotal.setFont(new Font("SansSerif", Font.BOLD, 20));
+        lblTotal.setFont(new Font("SansSerif", Font.BOLD, 18));
         lblTotal.setForeground(new Color(0x1B3A6B));
         panelTotal.add(lblTituloTotal, BorderLayout.WEST);
         panelTotal.add(lblTotal, BorderLayout.EAST);
@@ -86,18 +91,19 @@ public class CobroInternalFrame extends JInternalFrame {
         add(izquierda, BorderLayout.CENTER);
 
         JPanel derecha = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
-        derecha.setPreferredSize(new Dimension(300, 0));
+        derecha.setPreferredSize(new Dimension(260, 0));
         derecha.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Comprobante de entrega")));
         txtComprobante.setEditable(false);
         txtComprobante.setFont(new Font("Monospaced", Font.PLAIN, 12));
         derecha.add(new com.servitech.util.DesplazamientoRedondeado(txtComprobante), BorderLayout.CENTER);
 
-        JButton btnRegistrar = new com.servitech.util.BotonRedondeado("Registrar pago y generar recibo", Iconos.archivo("cobro.png"));
+        btnRegistrar = new com.servitech.util.BotonRedondeado("Registrar pago y generar recibo", Iconos.archivo("cobro.png"));
         btnRegistrar.setBackground(new Color(0x27AE60));
         btnRegistrar.setForeground(Color.WHITE);
         btnRegistrar.setOpaque(true);
         btnRegistrar.setBorderPainted(false);
         btnRegistrar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnRegistrar.setEnabled(false);
         btnRegistrar.addActionListener(e -> registrarPago());
         add(btnRegistrar, BorderLayout.SOUTH);
         add(derecha, BorderLayout.EAST);
@@ -109,24 +115,83 @@ public class CobroInternalFrame extends JInternalFrame {
         try {
             ordenActual = ordenController.buscarPorFolio(folio);
             if (ordenActual == null) {
+                modeloCostos.setRowCount(0);
+                lblTotal.setText("$0.00");
+                txtComprobante.setText("");
+                btnRegistrar.setEnabled(false);
                 JOptionPane.showMessageDialog(this, "No se encontro ninguna orden con ese folio.",
                         "Sin resultados", JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            List<DetalleOrden> detalles = ordenController.listarDetalles(ordenActual.getIdOrden());
-            ordenActual.setDetalles(detalles);
-            double total = ordenActual.calcularCosto();
+            mostrarResumenOrden(true);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Error al buscar la orden:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
 
-            modeloCostos.setRowCount(0);
+    private void refrescarOrdenActual() {
+        if (ordenActual == null) return;
+        try {
+            OrdenServicio actualizada = ordenController.buscarPorFolio(ordenActual.getFolio());
+            if (actualizada != null) {
+                ordenActual = actualizada;
+                mostrarResumenOrden(false);
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void mostrarResumenOrden(boolean limpiarComprobante) throws Exception {
+        String estado = ordenActual.getEstado() != null ? ordenActual.getEstado() : "";
+        List<DetalleOrden> detalles = ordenController.listarDetalles(ordenActual.getIdOrden());
+        ordenActual.setDetalles(detalles);
+        modeloCostos.setRowCount(0);
+
+        if ("Recibido".equalsIgnoreCase(estado)) {
+            modeloCostos.addRow(new Object[]{"Estado", "Aún no enviada a diagnóstico", "-"});
+            lblTotal.setFont(new Font("SansSerif", Font.BOLD, 14));
+            lblTotal.setForeground(new Color(0xF2994A));
+            lblTotal.setText("Aún no enviada a diagnóstico");
+            btnRegistrar.setEnabled(false);
+            if (limpiarComprobante) txtComprobante.setText("");
+            return;
+        }
+
+        boolean rechazada = "Rechazado".equalsIgnoreCase(estado);
+        boolean entregada = "Entregado".equalsIgnoreCase(estado);
+        boolean listaParaCobro = "Listo".equalsIgnoreCase(estado);
+
+        double total = ordenActual.calcularCosto();
+
+        if (rechazada) {
+            modeloCostos.addRow(new Object[]{"Cuota de revision", "Presupuesto rechazado", Formato.moneda(ordenActual.getCuotaRevision())});
+        } else {
             modeloCostos.addRow(new Object[]{"Mano de obra", "Diagnostico y reparacion", Formato.moneda(ordenActual.getCostoManoObra())});
             for (DetalleOrden d : detalles) {
                 modeloCostos.addRow(new Object[]{"Refaccion", d.getRefaccion().getNombre(), Formato.moneda(d.getPrecioSubtotal())});
             }
+        }
+
+        lblTotal.setFont(new Font("SansSerif", Font.BOLD, 18));
+        lblTotal.setForeground(new Color(0x1B3A6B));
+
+        boolean yaPagada = entregada || (rechazada && ordenActual.getMetodoPago() != null && !ordenActual.getMetodoPago().isBlank());
+
+        if (yaPagada) {
+            lblTotal.setText(Formato.moneda(total) + " (Pagado)");
+            btnRegistrar.setEnabled(false);
+            generarTextoComprobante(ordenActual.getMetodoPago() != null ? ordenActual.getMetodoPago() : "Registrado");
+        } else if (listaParaCobro || rechazada) {
             lblTotal.setText(Formato.moneda(total));
-            txtComprobante.setText("");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Error al buscar la orden:\n" + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
+            btnRegistrar.setEnabled(true);
+            if (limpiarComprobante) txtComprobante.setText("");
+        } else {
+            // En diagnostico, Esperando pieza o En reparacion
+            lblTotal.setFont(new Font("SansSerif", Font.BOLD, 13));
+            lblTotal.setForeground(new Color(0xF2994A));
+            lblTotal.setText(Formato.moneda(total) + " (En proceso: " + estado + ")");
+            btnRegistrar.setEnabled(false);
+            if (limpiarComprobante) txtComprobante.setText("");
         }
     }
 
@@ -142,27 +207,39 @@ public class CobroInternalFrame extends JInternalFrame {
         if (resp != JOptionPane.YES_OPTION) return;
         try {
             ordenController.cobrarYEntregar(ordenActual, metodo);
-            StringBuilder sb = new StringBuilder();
-            sb.append("       ServiTech Taller\n");
-            sb.append("------------------------------\n");
-            sb.append("Folio: ").append(ordenActual.getFolio()).append("\n");
-            sb.append("Cliente: ").append(ordenActual.getCliente().getNombreCompleto()).append("\n");
-            sb.append("Equipo: ").append(ordenActual.getTipoEquipo()).append(" ").append(ordenActual.getMarcaModelo()).append("\n");
-            sb.append("Mano de obra: ").append(Formato.moneda(ordenActual.getCostoManoObra())).append("\n");
-            sb.append("Refacciones: ").append(Formato.moneda(ordenActual.getCostoTotal() - ordenActual.getCostoManoObra())).append("\n");
-            sb.append("------------------------------\n");
-            sb.append("Total: ").append(Formato.moneda(ordenActual.getCostoTotal())).append("\n");
-            sb.append("Pago: ").append(metodo).append("\n");
-            sb.append("Fecha de entrega: ").append(Formato.fechaHora(ordenActual.getFechaEntrega())).append("\n");
-            sb.append("Estado: Entregado\n");
-            txtComprobante.setText(sb.toString());
+            generarTextoComprobante(metodo);
+            btnRegistrar.setEnabled(false);
+            EventosSistema.notificar(Tema.ORDENES);
 
-            JOptionPane.showMessageDialog(this, "Pago registrado y equipo marcado como entregado.",
+            JOptionPane.showMessageDialog(this, "Pago registrado y equipo marcado como " + ordenActual.getEstado() + ".",
                     "Orden cerrada", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo registrar el cobro:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
-}
 
+    private void generarTextoComprobante(String metodo) {
+        boolean rechazada = "Rechazado".equalsIgnoreCase(ordenActual.getEstado());
+        StringBuilder sb = new StringBuilder();
+        sb.append("       ServiTech Taller\n");
+        sb.append("------------------------------\n");
+        sb.append("Folio: ").append(ordenActual.getFolio()).append("\n");
+        sb.append("Cliente: ").append(ordenActual.getCliente().getNombreCompleto()).append("\n");
+        sb.append("Equipo: ").append(ordenActual.getTipoEquipo()).append(" ").append(ordenActual.getMarcaModelo()).append("\n");
+        if (rechazada) {
+            sb.append("Cuota de revision: ").append(Formato.moneda(ordenActual.getCuotaRevision())).append("\n");
+        } else {
+            sb.append("Mano de obra: ").append(Formato.moneda(ordenActual.getCostoManoObra())).append("\n");
+            sb.append("Refacciones: ").append(Formato.moneda(ordenActual.getCostoTotal() - ordenActual.getCostoManoObra())).append("\n");
+        }
+        sb.append("------------------------------\n");
+        sb.append("Total: ").append(Formato.moneda(ordenActual.getCostoTotal())).append("\n");
+        sb.append("Pago: ").append(metodo).append("\n");
+        if (ordenActual.getFechaEntrega() != null) {
+            sb.append("Fecha de entrega: ").append(Formato.fechaHora(ordenActual.getFechaEntrega())).append("\n");
+        }
+        sb.append("Estado: ").append(ordenActual.getEstado()).append("\n");
+        txtComprobante.setText(sb.toString());
+    }
+}

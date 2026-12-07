@@ -2,6 +2,8 @@ package com.servitech.vista;
 
 import com.servitech.controlador.RefaccionController;
 import com.servitech.modelo.Refaccion;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
@@ -9,8 +11,6 @@ import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
 import javax.swing.*;
-import javax.swing.event.InternalFrameAdapter;
-import javax.swing.event.InternalFrameEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
@@ -18,13 +18,6 @@ import javax.swing.table.DefaultTableModel;
  * 3.7 Inventario y refacciones.
  * Alta, baja y modificacion del catalogo de refacciones (RQF18, RQF21) y
  * resalta visualmente las que estan en o bajo su stock minimo (RQF20).
- *
- * La tabla se refresca de dos formas para evitar que quede desactualizada
- * cuando el stock cambia desde otra ventana (p. ej. al asociar una
- * refaccion en Diagnostico y reparacion):
- *   1) Boton "Actualizar" manual.
- *   2) Automaticamente cada vez que esta ventana vuelve a tener el foco
- *      (internalFrameActivated).
  */
 public class RefaccionesInternalFrame extends JInternalFrame {
 
@@ -55,17 +48,11 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTabla();
 
-        // Refresco automatico: cada vez que esta ventana recibe el foco,
-        // se vuelve a consultar la BD por si el stock cambio en otra ventana.
-        addInternalFrameListener(new InternalFrameAdapter() {
-            @Override public void internalFrameActivated(InternalFrameEvent e) {
-                cargarTabla();
-            }
-        });
+        EventosSistema.suscribir(this, this::cargarTabla, Tema.INVENTARIO);
     }
 
     private void construirInterfaz() {
-        setSize(900, 500);
+        setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -77,7 +64,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
 
         tabla.setRowHeight(30);
         tabla.setDefaultRenderer(Object.class, new ResaltadoStockRenderer());
-        // Evento de mouse: cursor especial (llave) al pasar sobre la tabla, y doble clic para editar
         tabla.setCursor(IconUtil.cursorLlave());
         tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
@@ -92,7 +78,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         JPanel form = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Registrar / editar refaccion")));
-        form.setPreferredSize(new Dimension(280, 0));
+        form.setPreferredSize(new Dimension(250, 0));
         form.add(campo("Codigo", txtCodigo));
         form.add(campo("Nombre", txtNombre));
         form.add(campo("Precio de venta", txtPrecio));
@@ -100,7 +86,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         form.add(campo("Stock minimo", txtStockMinimo));
         form.add(Box.createVerticalStrut(10));
 
-        // Evento de teclado: solo numeros y punto decimal en precio y stock
         SoloNumerico filtroDecimal = new SoloNumerico(true);
         SoloNumerico filtroEntero = new SoloNumerico(false);
         txtPrecio.addKeyListener(filtroDecimal);
@@ -206,7 +191,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
             JOptionPane.showMessageDialog(this, "Refaccion guardada correctamente.",
                     "Exito", JOptionPane.INFORMATION_MESSAGE);
             limpiarFormulario();
-            cargarTabla();
+            EventosSistema.notificar(Tema.INVENTARIO);
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Precio y stock deben ser numeros validos.",
                     "Datos invalidos", JOptionPane.WARNING_MESSAGE);
@@ -231,7 +216,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         try {
             controlador.eliminar(refaccionSeleccionada.getIdRefaccion());
             limpiarFormulario();
-            cargarTabla();
+            EventosSistema.notificar(Tema.INVENTARIO);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo eliminar (puede estar usada en ordenes):\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
@@ -241,7 +226,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
     private double parseDouble(String s) { return Double.parseDouble(s.trim().replace(",", "")); }
     private int parseInt(String s) { return Integer.parseInt(s.trim()); }
 
-    /** Filtro de teclado que solo permite digitos (y punto decimal si se habilita). */
     private static class SoloNumerico extends KeyAdapter {
         private final boolean permiteDecimal;
         SoloNumerico(boolean permiteDecimal) { this.permiteDecimal = permiteDecimal; }
@@ -252,7 +236,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         }
     }
 
-    /** Renderer que resalta en ambar/rojo las filas cuyo estado de stock lo amerita. */
     private static class ResaltadoStockRenderer extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,

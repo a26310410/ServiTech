@@ -9,13 +9,13 @@ import com.servitech.modelo.Refaccion;
 import com.servitech.modelo.Tecnico;
 import com.servitech.modelo.Usuario;
 import com.servitech.util.ColaEquiposPendientes;
+import com.servitech.util.EventosSistema;
+import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
-import com.servitech.util.GeneradorReportePDF;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
-import java.io.File;
 import java.util.List;
 import java.util.Vector;
 import javax.swing.*;
@@ -52,6 +52,9 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         @Override public boolean isCellEditable(int r, int c) { return false; }
     };
 
+    private JButton btnAsociar;
+    private JButton btnGuardar;
+
     private final Usuario usuarioActual;
     private OrdenServicio ordenSeleccionada;
     private Tecnico tecnicoActual;
@@ -62,12 +65,16 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         this.usuarioActual = usuario;
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
+        setFormularioHabilitado(false);
         cargarTecnico();
         cargarCola();
+
+        EventosSistema.suscribir(this, this::sincronizarOrdenesYClientes, Tema.ORDENES, Tema.CLIENTES);
+        EventosSistema.suscribir(this, this::recargarComboRefacciones, Tema.INVENTARIO);
     }
 
     private void construirInterfaz() {
-        setSize(950, 540);
+        setSize(740, 470);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         Image icono = IconUtil.imagen("app_icon_32.png");
@@ -75,7 +82,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
 
         // --- Izquierda: cola de equipos pendientes ---
         JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
-        izquierda.setPreferredSize(new Dimension(330, 0));
+        izquierda.setPreferredSize(new Dimension(280, 0));
         izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Equipos pendientes (Cola FIFO)")));
         tablaPendientes.setRowHeight(30);
         tablaPendientes.addMouseListener(new MouseAdapter() {
@@ -136,7 +143,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         panelAsociar.add(comboRefacciones, BorderLayout.CENTER);
         txtCantidad.setPreferredSize(new Dimension(50, 24));
         panelAsociar.add(txtCantidad, BorderLayout.EAST);
-        JButton btnAsociar = new com.servitech.util.BotonRedondeado("+ Asociar refaccion", Iconos.archivo("agregar.png"));
+        btnAsociar = new com.servitech.util.BotonRedondeado("+ Asociar refaccion", Iconos.archivo("agregar.png"));
         btnAsociar.addActionListener(e -> asociarRefaccion());
         JPanel panelAsociarCompleto = new JPanel(new BorderLayout(6, 0));
         panelAsociarCompleto.add(panelAsociar, BorderLayout.CENTER);
@@ -146,24 +153,19 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         centro.add(Box.createVerticalStrut(10));
 
         JPanel panelBotonesFinales = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-        JButton btnGuardar = new com.servitech.util.BotonRedondeado("Guardar diagnostico", Iconos.archivo("guardar.png"));
+        btnGuardar = new com.servitech.util.BotonRedondeado("Guardar diagnostico", Iconos.archivo("guardar.png"));
         btnGuardar.setBackground(new Color(0x27AE60));
         btnGuardar.setForeground(Color.WHITE);
         btnGuardar.setOpaque(true);
         btnGuardar.setBorderPainted(false);
         btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGuardar.addActionListener(e -> guardarDiagnostico());
-        JButton btnImprimir = new com.servitech.util.BotonRedondeado("Imprimir orden interna");
-        btnImprimir.addActionListener(e -> imprimirOrdenInterna());
         panelBotonesFinales.add(btnGuardar);
-        panelBotonesFinales.add(btnImprimir);
         centro.add(panelBotonesFinales);
 
         add(centro, BorderLayout.CENTER);
 
-        try {
-            comboRefacciones.setModel(new DefaultComboBoxModel<>(new Vector<>(refaccionController.listar())));
-        } catch (Exception ignored) { }
+        recargarComboRefacciones();
     }
 
     private JPanel campoConEtiqueta(String texto, JComponent comp) {
@@ -177,6 +179,27 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         return p;
     }
 
+    private void setFormularioHabilitado(boolean habilitado) {
+        txtDiagnostico.setEnabled(habilitado);
+        txtManoObra.setEnabled(habilitado);
+        comboEstado.setEnabled(habilitado);
+        comboRefacciones.setEnabled(habilitado);
+        txtCantidad.setEnabled(habilitado);
+        btnAsociar.setEnabled(habilitado);
+        btnGuardar.setEnabled(habilitado);
+    }
+
+    private void limpiarFormulario() {
+        this.ordenSeleccionada = null;
+        lblTituloOrden.setText("Selecciona una orden");
+        txtDiagnostico.setText("");
+        txtManoObra.setText("");
+        txtCantidad.setText("1");
+        comboEstado.setSelectedIndex(0);
+        modeloRefaccionesAsociadas.setRowCount(0);
+        setFormularioHabilitado(false);
+    }
+
     private void cargarTecnico() {
         try {
             if (usuarioActual.getIdTecnico() != null) {
@@ -188,6 +211,46 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         } catch (Exception ex) {
             tecnicoActual = new Tecnico(0, usuarioActual.getNombreMostrar(), "General", "", usuarioActual.getNombreUsuario());
         }
+    }
+
+    /** Refresca la cola FIFO y el encabezado/refacciones de la orden activa sin borrar lo escrito. */
+    private void sincronizarOrdenesYClientes() {
+        cargarCola();
+        if (ordenSeleccionada == null) return;
+        try {
+            OrdenServicio actualizada = ordenController.buscarPorFolio(ordenSeleccionada.getFolio());
+            if (actualizada == null
+                    || "Listo".equalsIgnoreCase(actualizada.getEstado())
+                    || "Entregado".equalsIgnoreCase(actualizada.getEstado())
+                    || "Rechazado".equalsIgnoreCase(actualizada.getEstado())) {
+                limpiarFormulario();
+                return;
+            }
+            ordenSeleccionada = actualizada;
+            lblTituloOrden.setText("Diagnostico - Folio " + actualizada.getFolio()
+                    + " - " + actualizada.getCliente().getNombreCompleto());
+            actualizarTablaRefaccionesAsociadas(actualizada);
+        } catch (Exception ignored) { }
+    }
+
+    /** Actualiza el selector de refacciones preservando la pieza seleccionada. */
+    private void recargarComboRefacciones() {
+        try {
+            Refaccion previa = (Refaccion) comboRefacciones.getSelectedItem();
+            int idPrevia = (previa != null) ? previa.getIdRefaccion() : -1;
+
+            List<Refaccion> lista = refaccionController.listar();
+            comboRefacciones.setModel(new DefaultComboBoxModel<>(new Vector<>(lista)));
+
+            if (idPrevia != -1) {
+                for (int i = 0; i < lista.size(); i++) {
+                    if (lista.get(i).getIdRefaccion() == idPrevia) {
+                        comboRefacciones.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
     }
 
     /** Vuelve a consultar la base de datos y llena la Cola (FIFO) con los equipos pendientes. */
@@ -242,15 +305,24 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         lblTituloOrden.setText("Diagnostico - Folio " + orden.getFolio() + " - " + orden.getCliente().getNombreCompleto());
         txtDiagnostico.setText(orden.getDiagnosticoTecnico() != null ? orden.getDiagnosticoTecnico() : "");
         txtManoObra.setText(orden.getCostoManoObra() > 0 ? String.valueOf(orden.getCostoManoObra()) : "");
+
+        String estadoActual = orden.getEstado() != null ? orden.getEstado() : "";
+        boolean encontrado = false;
+        for (int i = 0; i < comboEstado.getItemCount(); i++) {
+            if (comboEstado.getItemAt(i).equalsIgnoreCase(estadoActual)) {
+                comboEstado.setSelectedIndex(i);
+                encontrado = true;
+                break;
+            }
+        }
+        if (!encontrado) {
+            comboEstado.setSelectedIndex(0);
+        }
+
         actualizarTablaRefaccionesAsociadas(orden);
+        setFormularioHabilitado(true);
     }
 
-    /**
-     * Refresca SOLO la tabla de "Refacciones asociadas" consultando la BD.
-     * A diferencia de cargarOrdenEnFormulario(), no toca el texto del diagnostico
-     * ni el costo de mano de obra, para no borrar lo que el tecnico este
-     * escribiendo pero aun no ha guardado (ver asociarRefaccion()).
-     */
     private void actualizarTablaRefaccionesAsociadas(OrdenServicio orden) {
         try {
             List<DetalleOrden> detalles = ordenController.listarDetalles(orden.getIdOrden());
@@ -277,8 +349,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         try {
             int cantidad = Integer.parseInt(txtCantidad.getText().trim());
             ordenController.asociarRefaccion(ordenSeleccionada, ref, cantidad, "");
-            actualizarTablaRefaccionesAsociadas(ordenSeleccionada);
-            comboRefacciones.setModel(new DefaultComboBoxModel<>(new Vector<>(refaccionController.listar())));
+            EventosSistema.notificar(Tema.INVENTARIO, Tema.ORDENES);
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "La cantidad debe ser un numero entero.", "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (IllegalStateException | IllegalArgumentException ex) {
@@ -298,50 +369,17 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
             double manoObra = txtManoObra.getText().trim().isEmpty() ? 0 : Double.parseDouble(txtManoObra.getText().trim());
             String nuevoEstado = (String) comboEstado.getSelectedItem();
             ordenController.guardarDiagnostico(tecnicoActual, ordenSeleccionada, txtDiagnostico.getText().trim(), manoObra, nuevoEstado);
+            EventosSistema.notificar(Tema.ORDENES);
             JOptionPane.showMessageDialog(this, "Diagnostico guardado. La orden ahora esta: " + nuevoEstado,
                     "Guardado", JOptionPane.INFORMATION_MESSAGE);
-            cargarCola();
+            if ("Listo".equalsIgnoreCase(nuevoEstado)) {
+                limpiarFormulario();
+            }
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "El costo de mano de obra debe ser un numero valido.",
                     "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo guardar el diagnostico:\n" + ex.getMessage(),
-                    "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    /**
-     * Genera el PDF real de la orden interna de trabajo (RQNF06) y, opcionalmente,
-     * lo abre con el visor de PDF predeterminado del sistema.
-     */
-    private void imprimirOrdenInterna() {
-        if (ordenSeleccionada == null) {
-            JOptionPane.showMessageDialog(this, "Primero selecciona una orden de la cola o de la tabla.",
-                    "Aviso", JOptionPane.WARNING_MESSAGE);
-            return;
-        }
-
-        JFileChooser selector = new JFileChooser();
-        selector.setDialogTitle("Guardar orden interna de trabajo");
-        selector.setSelectedFile(new File("Orden_" + ordenSeleccionada.getFolio() + ".pdf"));
-        int resultado = selector.showSaveDialog(this);
-        if (resultado != JFileChooser.APPROVE_OPTION) return;
-
-        File destino = selector.getSelectedFile();
-        if (!destino.getName().toLowerCase().endsWith(".pdf")) {
-            destino = new File(destino.getParentFile(), destino.getName() + ".pdf");
-        }
-
-        try {
-            GeneradorReportePDF.generarOrdenInterna(ordenSeleccionada, destino);
-            int abrir = JOptionPane.showConfirmDialog(this,
-                    "PDF generado en:\n" + destino.getAbsolutePath() + "\n\n¿Deseas abrirlo ahora?",
-                    "Documento generado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
-            if (abrir == JOptionPane.YES_OPTION && Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().open(destino);
-            }
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
