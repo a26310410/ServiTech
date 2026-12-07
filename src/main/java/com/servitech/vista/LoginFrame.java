@@ -39,8 +39,10 @@ public class LoginFrame extends JFrame {
         setSize(460, 540);
         setLocationRelativeTo(null);
         setResizable(false);
-        Image icono = IconUtil.imagen("app_icon_32.png");
-        if (icono != null) setIconImage(icono);
+        ImageIcon icono = cargarIconoApp(256);
+        if (icono != null) {
+            setIconImage(icono.getImage());
+        }
 
         JPanel raiz = new JPanel(new BorderLayout());
         raiz.setBackground(BLANCO_HUMO);
@@ -51,7 +53,7 @@ public class LoginFrame extends JFrame {
         encabezado.setBackground(AZUL_MARINO);
         encabezado.setPreferredSize(new Dimension(0, 145));
         encabezado.setLayout(new BoxLayout(encabezado, BoxLayout.Y_AXIS));
-        JLabel lblLogo = new JLabel(Iconos.logoTaller(64));
+        JLabel lblLogo = new JLabel(cargarIconoApp(64));
         lblLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
         JLabel lblTitulo = new JLabel("ServiTech Taller");
         lblTitulo.setForeground(Color.WHITE);
@@ -68,6 +70,8 @@ public class LoginFrame extends JFrame {
         encabezado.add(Box.createVerticalStrut(3));
         encabezado.add(lblSubtitulo);
         raiz.add(encabezado, BorderLayout.NORTH);
+        
+        
 
         // --- Formulario ---
         JPanel form = new JPanel();
@@ -150,6 +154,21 @@ public class LoginFrame extends JFrame {
         });
 
         com.servitech.util.VentanaModerna.instalar(this);
+    }
+
+    private ImageIcon cargarIconoApp(int tamaño) {
+    java.net.URL recurso = getClass().getResource("/icons/app_icon.png");
+
+        if (recurso == null) {
+            System.err.println("No se encontró /icons/app_icon.png");
+            return null;
+        }
+
+        Image imagen = new ImageIcon(recurso)
+                .getImage()
+                .getScaledInstance(tamaño, tamaño, Image.SCALE_SMOOTH);
+
+        return new ImageIcon(imagen);
     }
 
     private JLabel etiqueta(String texto) {

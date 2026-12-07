@@ -4,12 +4,16 @@ import com.servitech.modelo.Usuario;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
 import java.awt.*;
-import java.util.HashMap;
-import java.util.Map;
-import javax.swing.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.*;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 
@@ -37,13 +41,13 @@ public class MainFrame extends JFrame {
 
     private void construirInterfaz() {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1100, 700);
+        setSize(1360, 820);
         setLocationRelativeTo(null);
+        setExtendedState(JFrame.MAXIMIZED_BOTH);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setIconImage(icono);
 
         escritorio.setBackground(new Color(0xEEF3F9));
-        setContentPane(escritorio);
         instalarAtajoCambiarVentana();
 
         JMenuBar menuPrincipal = construirMenu();
@@ -55,7 +59,6 @@ public class MainFrame extends JFrame {
                 + usuarioActual.getNombreUsuario() + "  -  Perfil: " + usuarioActual.getRol());
         JPanel sur = new JPanel(new BorderLayout());
         sur.add(barraEstado, BorderLayout.WEST);
-        setLayout(new BorderLayout());
 
         // Panel contenedor para poder tener desktop + barra de estado
         JPanel contenedor = new JPanel(new BorderLayout());
@@ -115,8 +118,6 @@ public class MainFrame extends JFrame {
                 "Acerca de", JOptionPane.INFORMATION_MESSAGE));
         menuAyuda.add(itemAcerca);
 
-        // El menu de Inventario y Diagnostico solo tiene sentido completo para el perfil Tecnico,
-        // pero se deja visible para ambos perfiles para no limitar la consulta de informacion.
         menuBar.add(menuArchivo);
         menuBar.add(menuClientes);
         menuBar.add(menuOrdenes);
@@ -126,33 +127,92 @@ public class MainFrame extends JFrame {
         menuBar.add(construirMenuVentana());
         return menuBar;
     }
-    
+
     private JMenu construirMenuVentana() {
-    JMenu menu = new JMenu("Ventana");
-    menu.addMenuListener(new MenuListener() {
-        @Override public void menuSelected(MenuEvent e) {
-            menu.removeAll();
-            JInternalFrame[] abiertas = escritorio.getAllFrames();
-            if (abiertas.length == 0) {
-                JMenuItem vacio = new JMenuItem("(sin ventanas abiertas)");
-                vacio.setEnabled(false);
-                menu.add(vacio);
-                return;
+        JMenu menu = new JMenu("Ventana");
+        menu.addMenuListener(new MenuListener() {
+            @Override
+            public void menuSelected(MenuEvent e) {
+                menu.removeAll();
+                JInternalFrame[] abiertas = escritorio.getAllFrames();
+                if (abiertas.length == 0) {
+                    JMenuItem vacio = new JMenuItem("(sin ventanas abiertas)");
+                    vacio.setEnabled(false);
+                    menu.add(vacio);
+                    return;
+                }
+                for (JInternalFrame f : abiertas) {
+                    JMenuItem item = new JMenuItem(f.getTitle());
+                    item.addActionListener(ev -> enfocarVentana(f));
+                    menu.add(item);
+                }
+                menu.addSeparator();
+
+                JMenuItem atajo = new JMenuItem("Siguiente ventana (Ctrl+Tab)");
+                atajo.addActionListener(ev -> cambiarASiguienteVentana());
+                menu.add(atajo);
+
+                JMenuItem mosaico = new JMenuItem("Organizar en mosaico (lado a lado)");
+                mosaico.addActionListener(ev -> organizarMosaico());
+                menu.add(mosaico);
+
+                JMenuItem cascada = new JMenuItem("Organizar en cascada");
+                cascada.addActionListener(ev -> organizarCascada());
+                menu.add(cascada);
             }
-            for (JInternalFrame f : abiertas) {
-                JMenuItem item = new JMenuItem(f.getTitle());
-                item.addActionListener(ev -> enfocarVentana(f));
-                menu.add(item);
-            }
-            menu.addSeparator();
-            JMenuItem atajo = new JMenuItem("Siguiente ventana (Ctrl+Tab)");
-            atajo.addActionListener(ev -> cambiarASiguienteVentana());
-            menu.add(atajo);
-            }
-            @Override public void menuDeselected(MenuEvent e) { }
-            @Override public void menuCanceled(MenuEvent e) { }
+
+            @Override
+            public void menuDeselected(MenuEvent e) { }
+
+            @Override
+            public void menuCanceled(MenuEvent e) { }
         });
         return menu;
+    }
+
+    private void organizarMosaico() {
+        List<JInternalFrame> visibles = new ArrayList<>();
+        for (JInternalFrame f : escritorio.getAllFrames()) {
+            if (!f.isIcon()) {
+                try {
+                    if (f.isMaximum()) f.setMaximum(false);
+                } catch (Exception ignored) { }
+                visibles.add(f);
+            }
+        }
+        int total = visibles.size();
+        if (total == 0) return;
+
+        int columnas = (int) Math.ceil(Math.sqrt(total));
+        int filas = (int) Math.ceil((double) total / columnas);
+        int ancho = escritorio.getWidth() / columnas;
+        int alto = escritorio.getHeight() / filas;
+
+        for (int i = 0; i < total; i++) {
+            int fila = i / columnas;
+            int col = i % columnas;
+            visibles.get(i).setBounds(col * ancho, fila * alto, ancho, alto);
+        }
+    }
+
+    private void organizarCascada() {
+        JInternalFrame[] todos = escritorio.getAllFrames();
+        int indice = 0;
+        int ancho = Math.max(540, (int) (escritorio.getWidth() * 0.62));
+        int alto = Math.max(400, (int) (escritorio.getHeight() * 0.72));
+
+        for (int i = todos.length - 1; i >= 0; i--) {
+            JInternalFrame f = todos[i];
+            if (f.isIcon()) continue;
+            try {
+                if (f.isMaximum()) f.setMaximum(false);
+            } catch (Exception ignored) { }
+            int x = 25 + (indice * 35) % Math.max(60, escritorio.getWidth() - ancho);
+            int y = 25 + (indice * 35) % Math.max(60, escritorio.getHeight() - alto);
+            f.setBounds(x, y, ancho, alto);
+            f.toFront();
+            indice++;
+        }
     }
 
     private void enfocarVentana(JInternalFrame f) {
@@ -170,7 +230,10 @@ public class MainFrame extends JFrame {
         int indice = 0;
         if (actual != null) {
             for (int i = 0; i < abiertas.length; i++) {
-                if (abiertas[i] == actual) { indice = i; break; }
+                if (abiertas[i] == actual) {
+                    indice = i;
+                    break;
+                }
             }
         }
         enfocarVentana(abiertas[(indice + 1) % abiertas.length]);
@@ -180,26 +243,48 @@ public class MainFrame extends JFrame {
         escritorio.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK), "siguienteVentana");
         escritorio.getActionMap().put("siguienteVentana", new AbstractAction() {
-            @Override public void actionPerformed(ActionEvent e) { cambiarASiguienteVentana(); }
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                cambiarASiguienteVentana();
+            }
         });
     }
 
-    /** Abre (o enfoca si ya esta abierta) un JInternalFrame dentro del escritorio. */
-    public void abrirVentana(String clave, java.util.function.Supplier<JInternalFrame> creador) {
+    /** Abre o enfoca una ventana interna del sistema. */
+    public void abrirVentana(
+            String clave,
+            java.util.function.Supplier<JInternalFrame> creador) {
+
         JInternalFrame existente = ventanasAbiertas.get(clave);
         if (existente != null && !existente.isClosed()) {
-            try {
-                existente.setSelected(true);
-            } catch (Exception ignored) { }
+            enfocarVentana(existente);
             return;
         }
+
         JInternalFrame nueva = creador.get();
+        nueva.setResizable(true);
+        nueva.setMinimumSize(new Dimension(420, 300));
+
+        // Quitar del mapa cuando se cierre la ventana
+        nueva.addInternalFrameListener(new InternalFrameAdapter() {
+            @Override
+            public void internalFrameClosed(InternalFrameEvent e) {
+                ventanasAbiertas.remove(clave);
+            }
+        });
+
         ventanasAbiertas.put(clave, nueva);
         escritorio.add(nueva);
+
+        int abiertas = escritorio.getAllFrames().length - 1;
+        int maxX = Math.max(60, escritorio.getWidth() - nueva.getWidth() - 20);
+        int maxY = Math.max(60, escritorio.getHeight() - nueva.getHeight() - 20);
+        int x = 25 + (abiertas * 35) % maxX;
+        int y = 25 + (abiertas * 35) % maxY;
+
+        nueva.setLocation(x, y);
         nueva.setVisible(true);
-        try {
-            nueva.setSelected(true);
-        } catch (Exception ignored) { }
+        enfocarVentana(nueva);
     }
 
     public Usuario getUsuarioActual() {
@@ -215,4 +300,3 @@ public class MainFrame extends JFrame {
         }
     }
 }
-
