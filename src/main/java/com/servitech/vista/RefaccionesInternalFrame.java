@@ -9,6 +9,8 @@ import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.event.InternalFrameAdapter;
+import javax.swing.event.InternalFrameEvent;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
@@ -16,6 +18,13 @@ import javax.swing.table.DefaultTableModel;
  * 3.7 Inventario y refacciones.
  * Alta, baja y modificacion del catalogo de refacciones (RQF18, RQF21) y
  * resalta visualmente las que estan en o bajo su stock minimo (RQF20).
+ *
+ * La tabla se refresca de dos formas para evitar que quede desactualizada
+ * cuando el stock cambia desde otra ventana (p. ej. al asociar una
+ * refaccion en Diagnostico y reparacion):
+ *   1) Boton "Actualizar" manual.
+ *   2) Automaticamente cada vez que esta ventana vuelve a tener el foco
+ *      (internalFrameActivated).
  */
 public class RefaccionesInternalFrame extends JInternalFrame {
 
@@ -45,6 +54,14 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarTabla();
+
+        // Refresco automatico: cada vez que esta ventana recibe el foco,
+        // se vuelve a consultar la BD por si el stock cambio en otra ventana.
+        addInternalFrameListener(new InternalFrameAdapter() {
+            @Override public void internalFrameActivated(InternalFrameEvent e) {
+                cargarTabla();
+            }
+        });
     }
 
     private void construirInterfaz() {
@@ -90,20 +107,24 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         txtStockActual.addKeyListener(filtroEntero);
         txtStockMinimo.addKeyListener(filtroEntero);
 
-        JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
-        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 110));
+        JPanel panelBotones = new JPanel(new GridLayout(4, 1, 0, 6));
+        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 145));
         JButton btnNuevo = new com.servitech.util.BotonRedondeado("Nuevo", Iconos.archivo("agregar.png"));
         JButton btnGuardar = new com.servitech.util.BotonRedondeado("Guardar", Iconos.archivo("guardar.png"));
         JButton btnEliminar = new com.servitech.util.BotonRedondeado("Eliminar", Iconos.archivo("eliminar.png"));
+        JButton btnActualizar = new com.servitech.util.BotonRedondeado("Actualizar", Iconos.archivo("refrescar.png"));
         btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
         btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
         btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
+        btnActualizar.setHorizontalAlignment(SwingConstants.LEFT);
         btnNuevo.addActionListener(e -> limpiarFormulario());
         btnGuardar.addActionListener(e -> guardar());
         btnEliminar.addActionListener(e -> eliminar());
+        btnActualizar.addActionListener(e -> cargarTabla());
         panelBotones.add(btnNuevo);
         panelBotones.add(btnGuardar);
         panelBotones.add(btnEliminar);
+        panelBotones.add(btnActualizar);
         form.add(panelBotones);
 
         add(form, BorderLayout.EAST);
@@ -254,4 +275,3 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         }
     }
 }
-

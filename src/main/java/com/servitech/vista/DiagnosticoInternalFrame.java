@@ -10,10 +10,12 @@ import com.servitech.modelo.Tecnico;
 import com.servitech.modelo.Usuario;
 import com.servitech.util.ColaEquiposPendientes;
 import com.servitech.util.Formato;
+import com.servitech.util.GeneradorReportePDF;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
 import java.awt.*;
 import java.awt.event.*;
+import java.io.File;
 import java.util.List;
 import java.util.Vector;
 import javax.swing.*;
@@ -152,9 +154,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         btnGuardar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnGuardar.addActionListener(e -> guardarDiagnostico());
         JButton btnImprimir = new com.servitech.util.BotonRedondeado("Imprimir orden interna");
-        btnImprimir.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "Se genero la orden interna de trabajo para " + (ordenSeleccionada != null ? ordenSeleccionada.getFolio() : ""),
-                "Documento generado", JOptionPane.INFORMATION_MESSAGE));
+        btnImprimir.addActionListener(e -> imprimirOrdenInterna());
         panelBotonesFinales.add(btnGuardar);
         panelBotonesFinales.add(btnImprimir);
         centro.add(panelBotonesFinales);
@@ -242,6 +242,16 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         lblTituloOrden.setText("Diagnostico - Folio " + orden.getFolio() + " - " + orden.getCliente().getNombreCompleto());
         txtDiagnostico.setText(orden.getDiagnosticoTecnico() != null ? orden.getDiagnosticoTecnico() : "");
         txtManoObra.setText(orden.getCostoManoObra() > 0 ? String.valueOf(orden.getCostoManoObra()) : "");
+        actualizarTablaRefaccionesAsociadas(orden);
+    }
+
+    /**
+     * Refresca SOLO la tabla de "Refacciones asociadas" consultando la BD.
+     * A diferencia de cargarOrdenEnFormulario(), no toca el texto del diagnostico
+     * ni el costo de mano de obra, para no borrar lo que el tecnico este
+     * escribiendo pero aun no ha guardado (ver asociarRefaccion()).
+     */
+    private void actualizarTablaRefaccionesAsociadas(OrdenServicio orden) {
         try {
             List<DetalleOrden> detalles = ordenController.listarDetalles(orden.getIdOrden());
             orden.setDetalles(detalles);
@@ -267,7 +277,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         try {
             int cantidad = Integer.parseInt(txtCantidad.getText().trim());
             ordenController.asociarRefaccion(ordenSeleccionada, ref, cantidad, "");
-            cargarOrdenEnFormulario(ordenSeleccionada);
+            actualizarTablaRefaccionesAsociadas(ordenSeleccionada);
             comboRefacciones.setModel(new DefaultComboBoxModel<>(new Vector<>(refaccionController.listar())));
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "La cantidad debe ser un numero entero.", "Datos invalidos", JOptionPane.WARNING_MESSAGE);
@@ -299,5 +309,40 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
-}
 
+    /**
+     * Genera el PDF real de la orden interna de trabajo (RQNF06) y, opcionalmente,
+     * lo abre con el visor de PDF predeterminado del sistema.
+     */
+    private void imprimirOrdenInterna() {
+        if (ordenSeleccionada == null) {
+            JOptionPane.showMessageDialog(this, "Primero selecciona una orden de la cola o de la tabla.",
+                    "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JFileChooser selector = new JFileChooser();
+        selector.setDialogTitle("Guardar orden interna de trabajo");
+        selector.setSelectedFile(new File("Orden_" + ordenSeleccionada.getFolio() + ".pdf"));
+        int resultado = selector.showSaveDialog(this);
+        if (resultado != JFileChooser.APPROVE_OPTION) return;
+
+        File destino = selector.getSelectedFile();
+        if (!destino.getName().toLowerCase().endsWith(".pdf")) {
+            destino = new File(destino.getParentFile(), destino.getName() + ".pdf");
+        }
+
+        try {
+            GeneradorReportePDF.generarOrdenInterna(ordenSeleccionada, destino);
+            int abrir = JOptionPane.showConfirmDialog(this,
+                    "PDF generado en:\n" + destino.getAbsolutePath() + "\n\n¿Deseas abrirlo ahora?",
+                    "Documento generado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            if (abrir == JOptionPane.YES_OPTION && Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(destino);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+}
