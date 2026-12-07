@@ -43,8 +43,12 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
     private final JLabel lblTituloOrden = new JLabel("Selecciona una orden");
     private final JTextArea txtDiagnostico = new JTextArea(4, 20);
     private final JTextField txtManoObra = new JTextField();
+    
+    
     private final JComboBox<String> comboEstado = new JComboBox<>(
-            new String[]{"En diagnostico", "Esperando pieza", "En reparacion", "Listo"});
+            new String[]{"En diagnostico", "Esperando autorizacion", "Esperando pieza", "En reparacion", "Listo"});
+    
+    
     private final JComboBox<Refaccion> comboRefacciones = new JComboBox<>();
     private final JTextField txtCantidad = new JTextField("1");
     private final DefaultTableModel modeloRefaccionesAsociadas = new DefaultTableModel(
@@ -214,6 +218,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
     }
 
     /** Refresca la cola FIFO y el encabezado/refacciones de la orden activa sin borrar lo escrito. */
+   /** Refresca la cola FIFO, el estado y las refacciones de la orden activa sin borrar lo escrito. */
     private void sincronizarOrdenesYClientes() {
         cargarCola();
         if (ordenSeleccionada == null) return;
@@ -226,11 +231,27 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
                 limpiarFormulario();
                 return;
             }
+            String estadoAnterior = ordenSeleccionada.getEstado();
             ordenSeleccionada = actualizada;
             lblTituloOrden.setText("Diagnostico - Folio " + actualizada.getFolio()
                     + " - " + actualizada.getCliente().getNombreCompleto());
+
+            if (estadoAnterior == null || !estadoAnterior.equalsIgnoreCase(actualizada.getEstado())) {
+                seleccionarEstadoEnCombo(actualizada.getEstado());
+            }
             actualizarTablaRefaccionesAsociadas(actualizada);
         } catch (Exception ignored) { }
+    }
+
+    private void seleccionarEstadoEnCombo(String estado) {
+        String buscado = estado != null ? estado : "";
+        for (int i = 0; i < comboEstado.getItemCount(); i++) {
+            if (comboEstado.getItemAt(i).equalsIgnoreCase(buscado)) {
+                comboEstado.setSelectedIndex(i);
+                return;
+            }
+        }
+        comboEstado.setSelectedIndex(0);
     }
 
     /** Actualiza el selector de refacciones preservando la pieza seleccionada. */
@@ -300,24 +321,13 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         lblContadorCola.setText(colaPendientes.tamanio() + " equipo(s) en cola");
     }
 
-    private void cargarOrdenEnFormulario(OrdenServicio orden) {
+ private void cargarOrdenEnFormulario(OrdenServicio orden) {
         this.ordenSeleccionada = orden;
         lblTituloOrden.setText("Diagnostico - Folio " + orden.getFolio() + " - " + orden.getCliente().getNombreCompleto());
         txtDiagnostico.setText(orden.getDiagnosticoTecnico() != null ? orden.getDiagnosticoTecnico() : "");
         txtManoObra.setText(orden.getCostoManoObra() > 0 ? String.valueOf(orden.getCostoManoObra()) : "");
 
-        String estadoActual = orden.getEstado() != null ? orden.getEstado() : "";
-        boolean encontrado = false;
-        for (int i = 0; i < comboEstado.getItemCount(); i++) {
-            if (comboEstado.getItemAt(i).equalsIgnoreCase(estadoActual)) {
-                comboEstado.setSelectedIndex(i);
-                encontrado = true;
-                break;
-            }
-        }
-        if (!encontrado) {
-            comboEstado.setSelectedIndex(0);
-        }
+        seleccionarEstadoEnCombo(orden.getEstado());
 
         actualizarTablaRefaccionesAsociadas(orden);
         setFormularioHabilitado(true);

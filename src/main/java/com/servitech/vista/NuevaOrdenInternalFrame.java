@@ -61,9 +61,13 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         // --- Panel izquierdo: datos del cliente y equipo ---
         JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         izquierda.setLayout(new BoxLayout(izquierda, BoxLayout.Y_AXIS));
-        izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Datos del cliente y equipo")));
+        izquierda.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Datos del cliente y equipo")));
 
         JPanel panelCliente = new JPanel(new BorderLayout(6, 0));
+        panelCliente.setOpaque(false);
+        panelCliente.setAlignmentX(Component.LEFT_ALIGNMENT);
         panelCliente.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
         panelCliente.add(new JLabel("Cliente:"), BorderLayout.WEST);
         panelCliente.add(txtBuscarCliente, BorderLayout.CENTER);
@@ -77,6 +81,8 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         });
         izquierda.add(panelCliente);
         izquierda.add(Box.createVerticalStrut(8));
+
+        comboClientes.setAlignmentX(Component.LEFT_ALIGNMENT);
         comboClientes.setMaximumSize(new Dimension(Integer.MAX_VALUE, 26));
         izquierda.add(comboClientes);
         izquierda.add(Box.createVerticalStrut(10));
@@ -85,17 +91,26 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         izquierda.add(etiquetaCampo("Marca / Modelo", txtMarcaModelo));
         izquierda.add(etiquetaCampo("N/S de serie (opcional)", txtNumeroSerie));
 
-        izquierda.add(new JLabel("Falla reportada:"));
+        JLabel lblFalla = new JLabel("Falla reportada:");
+        lblFalla.setAlignmentX(Component.LEFT_ALIGNMENT);
+        izquierda.add(lblFalla);
         izquierda.add(Box.createVerticalStrut(4));
+
         txtFalla.setLineWrap(true);
         txtFalla.setWrapStyleWord(true);
         JScrollPane scrollFalla = new com.servitech.util.DesplazamientoRedondeado(txtFalla);
+        scrollFalla.setAlignmentX(Component.LEFT_ALIGNMENT);
         scrollFalla.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
         izquierda.add(scrollFalla);
         izquierda.add(Box.createVerticalStrut(8));
 
-        izquierda.add(new JLabel("Condiciones iniciales del equipo:"));
+        JLabel lblCondiciones = new JLabel("Condiciones iniciales del equipo:");
+        lblCondiciones.setAlignmentX(Component.LEFT_ALIGNMENT);
+        izquierda.add(lblCondiciones);
+
         JPanel panelChecks = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        panelChecks.setOpaque(false);
+        panelChecks.setAlignmentX(Component.LEFT_ALIGNMENT);
         panelChecks.add(chkConCargador);
         panelChecks.add(chkPantallaRayada);
         panelChecks.add(chkSinBateria);
@@ -106,20 +121,32 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         // --- Panel derecho: resumen y acciones ---
         JPanel derecha = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18);
         derecha.setLayout(new BoxLayout(derecha, BoxLayout.Y_AXIS));
-        derecha.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen y acciones")));
-        derecha.setPreferredSize(new Dimension(245, 0));
+        derecha.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Resumen y acciones")));
+        derecha.setPreferredSize(new Dimension(250, 0));
 
-        derecha.add(new JLabel("Folio generado:"));
-        lblFolioGenerado.setFont(new Font("SansSerif", Font.BOLD, 16));
+        JLabel lblTituloFolio = new JLabel("Folio generado:");
+        lblTituloFolio.setAlignmentX(Component.LEFT_ALIGNMENT);
+        derecha.add(lblTituloFolio);
+
+        lblFolioGenerado.setFont(new Font("SansSerif", Font.BOLD, 15));
         lblFolioGenerado.setForeground(new Color(0x1B3A6B));
+        lblFolioGenerado.setAlignmentX(Component.LEFT_ALIGNMENT);
         derecha.add(lblFolioGenerado);
         derecha.add(Box.createVerticalStrut(10));
 
-        derecha.add(new JLabel("Fecha de recepcion:"));
+        JLabel lblTituloFecha = new JLabel("Fecha de recepcion:");
+        lblTituloFecha.setAlignmentX(Component.LEFT_ALIGNMENT);
+        derecha.add(lblTituloFecha);
+
+        lblFechaRecepcion.setAlignmentX(Component.LEFT_ALIGNMENT);
         derecha.add(lblFechaRecepcion);
         derecha.add(Box.createVerticalStrut(10));
 
-        derecha.add(etiquetaCampo("Costo de revision (si rechaza)", txtCuotaRevision));
+        JPanel campoCuota = etiquetaCampo("Costo de revision (si rechaza)", txtCuotaRevision);
+        campoCuota.setAlignmentX(Component.LEFT_ALIGNMENT);
+        derecha.add(campoCuota);
         derecha.add(Box.createVerticalStrut(16));
 
         JButton btnGenerar = new com.servitech.util.BotonRedondeado("<html>Generar folio y<br>comprobante</html>", Iconos.archivo("guardar.png"));
@@ -128,9 +155,13 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         btnGenerar.setOpaque(true);
         btnGenerar.setBorderPainted(false);
         btnGenerar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnGenerar.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnGenerar.addActionListener(e -> generarOrden());
+
         JButton btnCancelar = new com.servitech.util.BotonRedondeado("Cancelar");
+        btnCancelar.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnCancelar.addActionListener(e -> limpiar());
+
         derecha.add(btnGenerar);
         derecha.add(Box.createVerticalStrut(6));
         derecha.add(btnCancelar);
@@ -140,6 +171,8 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
 
     private JPanel etiquetaCampo(String texto, JComponent comp) {
         JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         JLabel l = new JLabel(texto);
