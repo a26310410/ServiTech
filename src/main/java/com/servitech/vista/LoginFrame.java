@@ -51,7 +51,7 @@ public class LoginFrame extends JFrame {
         encabezado.setBackground(AZUL_MARINO);
         encabezado.setPreferredSize(new Dimension(0, 145));
         encabezado.setLayout(new BoxLayout(encabezado, BoxLayout.Y_AXIS));
-        JLabel lblLogo = new JLabel(Iconos.archivo("app_icon_32.png"));
+        JLabel lblLogo = new JLabel(Iconos.logoTaller(64));
         lblLogo.setAlignmentX(Component.CENTER_ALIGNMENT);
         JLabel lblTitulo = new JLabel("ServiTech Taller");
         lblTitulo.setForeground(Color.WHITE);

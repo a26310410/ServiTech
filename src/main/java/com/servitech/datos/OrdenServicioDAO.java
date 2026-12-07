@@ -11,31 +11,31 @@ import java.util.List;
 public class OrdenServicioDAO {
 
     /** Crea una nueva orden y le genera un folio tipo OS-0001 a partir del id autogenerado (RQF05, RQF06, RQF07). */
-    public void insertar(OrdenServicio o) throws SQLException {
-        String sql = "INSERT INTO orden_servicio (id_cliente, tipo_equipo, marca_modelo, falla_reportada, "
-                + "condiciones_iniciales, fecha_ingreso, estado, costo_mano_obra, costo_total) VALUES (?,?,?,?,?,?,?,?,?)";
-        try (Connection con = ConexionBD.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, o.getIdCliente());
-            ps.setString(2, o.getTipoEquipo());
-            ps.setString(3, o.getMarcaModelo());
-            ps.setString(4, o.getFallaReportada());
-            ps.setString(5, o.getCondicionesIniciales());
-            ps.setTimestamp(6, Timestamp.valueOf(o.getFechaIngreso()));
-            ps.setString(7, o.getEstado());
-            ps.setDouble(8, o.getCostoManoObra());
-            ps.setDouble(9, o.getCostoTotal());
-            ps.executeUpdate();
-            try (ResultSet rs = ps.getGeneratedKeys()) {
-                if (rs.next()) {
-                    o.setIdOrden(rs.getInt(1));
-                    o.setFolio(String.format("OS-%04d", o.getIdOrden()));
-                }
+   public void insertar(OrdenServicio o) throws SQLException {
+    String sql = "INSERT INTO orden_servicio (id_cliente, tipo_equipo, marca_modelo, falla_reportada, "
+            + "condiciones_iniciales, fecha_ingreso, estado, costo_mano_obra, costo_total, cuota_revision) VALUES (?,?,?,?,?,?,?,?,?,?)";
+    try (Connection con = ConexionBD.obtenerConexion();
+         PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        ps.setInt(1, o.getIdCliente());
+        ps.setString(2, o.getTipoEquipo());
+        ps.setString(3, o.getMarcaModelo());
+        ps.setString(4, o.getFallaReportada());
+        ps.setString(5, o.getCondicionesIniciales());
+        ps.setTimestamp(6, Timestamp.valueOf(o.getFechaIngreso()));
+        ps.setString(7, o.getEstado());
+        ps.setDouble(8, o.getCostoManoObra());
+        ps.setDouble(9, o.getCostoTotal());
+        ps.setDouble(10, o.getCuotaRevision());
+        ps.executeUpdate();
+        try (ResultSet rs = ps.getGeneratedKeys()) {
+            if (rs.next()) {
+                o.setIdOrden(rs.getInt(1));
+                o.setFolio(String.format("OS-%04d", o.getIdOrden()));
             }
         }
-        actualizarFolio(o);
     }
-
+    actualizarFolio(o);
+}
     private void actualizarFolio(OrdenServicio o) throws SQLException {
         String sql = "UPDATE orden_servicio SET folio=? WHERE id_orden=?";
         try (Connection con = ConexionBD.obtenerConexion();
@@ -65,6 +65,17 @@ public class OrdenServicioDAO {
             ps.setDouble(2, o.getCostoManoObra());
             if (o.getIdTecnico() != null) ps.setInt(3, o.getIdTecnico()); else ps.setNull(3, Types.INTEGER);
             ps.setInt(4, o.getIdOrden());
+            ps.executeUpdate();
+        }
+    }
+    
+    /** Persiste el costo total actual (usado al aplicar una cuota de rechazo o recalcular tras diagnostico). */
+    public void actualizarCostoTotal(OrdenServicio o) throws SQLException {
+        String sql = "UPDATE orden_servicio SET costo_total=? WHERE id_orden=?";
+        try (Connection con = ConexionBD.obtenerConexion();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setDouble(1, o.getCostoTotal());
+            ps.setInt(2, o.getIdOrden());
             ps.executeUpdate();
         }
     }
@@ -179,6 +190,7 @@ public class OrdenServicioDAO {
         o.setDiagnosticoTecnico(rs.getString("diagnostico_tecnico"));
         o.setCostoManoObra(rs.getDouble("costo_mano_obra"));
         o.setCostoTotal(rs.getDouble("costo_total"));
+        o.setCuotaRevision(rs.getDouble("cuota_revision"));
         o.setMetodoPago(rs.getString("metodo_pago"));
         Timestamp fEntrega = rs.getTimestamp("fecha_entrega");
         if (fEntrega != null) o.setFechaEntrega(fEntrega.toLocalDateTime());

@@ -147,7 +147,14 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         lblFalla.setText(ordenActual.getFallaReportada());
         lblFechaIngreso.setText(Formato.fechaHora(ordenActual.getFechaIngreso()));
         lblEstadoActual.setText(ordenActual.getEstado());
-        lblCosto.setText(Formato.moneda(ordenActual.getCostoTotal() > 0 ? ordenActual.getCostoTotal() : ordenActual.getCostoManoObra()));
+        
+        if (ordenActual.getCostoTotal() > 0) {
+        lblCosto.setText(Formato.moneda(ordenActual.getCostoTotal()));
+    } else if (ordenActual.getCostoManoObra() > 0) {
+        lblCosto.setText(Formato.moneda(ordenActual.getCostoManoObra()) + " (estimado, falta cobro final)");
+    } else {
+        lblCosto.setText("Aún no enviada a diagnóstico");
+    }
 
         try {
             ordenController.cargarHistorial(pilaHistorial, ordenActual.getIdOrden());
@@ -171,7 +178,7 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
             return;
         }
         try {
-            double cuota = 150.00;
+            double cuota = ordenActual.getCuotaRevision();
             if (!autoriza) {
                 String txt = JOptionPane.showInputDialog(this, "Monto de la cuota de revision:", cuota);
                 if (txt == null) return;

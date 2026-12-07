@@ -7,6 +7,11 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
 import javax.swing.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import javax.swing.event.MenuEvent;
+import javax.swing.event.MenuListener;
 
 /**
  * Ventana principal de la aplicacion: contiene el JMenuBar y el JDesktopPane
@@ -39,6 +44,7 @@ public class MainFrame extends JFrame {
 
         escritorio.setBackground(new Color(0xEEF3F9));
         setContentPane(escritorio);
+        instalarAtajoCambiarVentana();
 
         JMenuBar menuPrincipal = construirMenu();
         setJMenuBar(null);
@@ -117,7 +123,65 @@ public class MainFrame extends JFrame {
         menuBar.add(menuDiagnostico);
         menuBar.add(menuInventario);
         menuBar.add(menuAyuda);
+        menuBar.add(construirMenuVentana());
         return menuBar;
+    }
+    
+    private JMenu construirMenuVentana() {
+    JMenu menu = new JMenu("Ventana");
+    menu.addMenuListener(new MenuListener() {
+        @Override public void menuSelected(MenuEvent e) {
+            menu.removeAll();
+            JInternalFrame[] abiertas = escritorio.getAllFrames();
+            if (abiertas.length == 0) {
+                JMenuItem vacio = new JMenuItem("(sin ventanas abiertas)");
+                vacio.setEnabled(false);
+                menu.add(vacio);
+                return;
+            }
+            for (JInternalFrame f : abiertas) {
+                JMenuItem item = new JMenuItem(f.getTitle());
+                item.addActionListener(ev -> enfocarVentana(f));
+                menu.add(item);
+            }
+            menu.addSeparator();
+            JMenuItem atajo = new JMenuItem("Siguiente ventana (Ctrl+Tab)");
+            atajo.addActionListener(ev -> cambiarASiguienteVentana());
+            menu.add(atajo);
+            }
+            @Override public void menuDeselected(MenuEvent e) { }
+            @Override public void menuCanceled(MenuEvent e) { }
+        });
+        return menu;
+    }
+
+    private void enfocarVentana(JInternalFrame f) {
+        try {
+            if (f.isIcon()) f.setIcon(false);
+            f.setSelected(true);
+            f.toFront();
+        } catch (Exception ignored) { }
+    }
+
+    private void cambiarASiguienteVentana() {
+        JInternalFrame[] abiertas = escritorio.getAllFrames();
+        if (abiertas.length < 2) return;
+        JInternalFrame actual = escritorio.getSelectedFrame();
+        int indice = 0;
+        if (actual != null) {
+            for (int i = 0; i < abiertas.length; i++) {
+                if (abiertas[i] == actual) { indice = i; break; }
+            }
+        }
+        enfocarVentana(abiertas[(indice + 1) % abiertas.length]);
+    }
+
+    private void instalarAtajoCambiarVentana() {
+        escritorio.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_TAB, InputEvent.CTRL_DOWN_MASK), "siguienteVentana");
+        escritorio.getActionMap().put("siguienteVentana", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { cambiarASiguienteVentana(); }
+        });
     }
 
     /** Abre (o enfoca si ya esta abierta) un JInternalFrame dentro del escritorio. */

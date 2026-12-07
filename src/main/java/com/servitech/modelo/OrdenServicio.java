@@ -32,6 +32,11 @@ public class OrdenServicio {
     private double costoManoObra;
     private String metodoPago;
     private LocalDateTime fechaEntrega;
+    
+    private double cuotaRevision = 150.00;
+
+    public double getCuotaRevision() { return cuotaRevision; }
+    public void setCuotaRevision(double cuotaRevision) { this.cuotaRevision = cuotaRevision; }
 
     private final List<DetalleOrden> detalles = new ArrayList<>();
 

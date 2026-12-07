@@ -38,14 +38,15 @@ public class OrdenController {
     }
 
     /** Autoriza o rechaza el presupuesto de reparacion (RQF09, RQF10). */
-    public void registrarAutorizacion(OrdenServicio orden, boolean autoriza, double cuotaRevision) throws SQLException {
-        if (autoriza) {
-            orden.cambiarEstado("En reparacion");
-        } else {
-            orden.setCostoTotal(cuotaRevision);
-            orden.cambiarEstado("Rechazado");
-        }
+   public void registrarAutorizacion(OrdenServicio orden, boolean autoriza, double cuotaRevision) throws SQLException {
+    if (autoriza) {
+        orden.cambiarEstado("En reparacion");
+    } else {
+        orden.setCostoTotal(cuotaRevision);
+        ordenDAO.actualizarCostoTotal(orden); // <-- nuevo: persistir la cuota
+        orden.cambiarEstado("Rechazado");
     }
+}
 
     /** Llena la Cola de equipos pendientes con las ordenes aun no finalizadas. */
     public void cargarPendientes(ColaEquiposPendientes cola) throws SQLException {
@@ -90,13 +91,13 @@ public class OrdenController {
     }
 
     /** Guarda el diagnostico tecnico y recalcula el costo total de la orden (RQF14-RQF16). */
-    public void guardarDiagnostico(Tecnico tecnico, OrdenServicio orden, String diagnostico, double manoObra, String nuevoEstado) throws SQLException {
-        tecnico.diagnosticarEquipo(orden, diagnostico, manoObra);
-        orden.setDetalles(listarDetalles(orden.getIdOrden()));
-        orden.calcularCosto();
-        ordenDAO.actualizarEstado(orden);
-        orden.cambiarEstado(nuevoEstado);
-    }
+   public void guardarDiagnostico(Tecnico tecnico, OrdenServicio orden, String diagnostico, double manoObra, String nuevoEstado) throws SQLException {
+    tecnico.diagnosticarEquipo(orden, diagnostico, manoObra);
+    orden.setDetalles(listarDetalles(orden.getIdOrden()));
+    orden.calcularCosto();
+    ordenDAO.actualizarCostoTotal(orden); // <-- reemplaza el actualizarEstado() que no hacía nada útil aquí
+    orden.cambiarEstado(nuevoEstado);
+}
 
     /** Cierra la orden cobrando el total y formalizando la entrega (RQF11, RQF12). */
     public void cobrarYEntregar(OrdenServicio orden, String metodoPago) throws SQLException {

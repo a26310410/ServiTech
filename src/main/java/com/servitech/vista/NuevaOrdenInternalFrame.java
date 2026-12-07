@@ -185,6 +185,13 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             if (chkPantallaRayada.isSelected()) condiciones.append("Pantalla rayada; ");
             if (chkSinBateria.isSelected()) condiciones.append("Sin bateria; ");
             orden.setCondicionesIniciales(condiciones.toString());
+                try {
+                    orden.setCuotaRevision(Double.parseDouble(txtCuotaRevision.getText().trim()));
+                } catch (NumberFormatException ex) {
+                    JOptionPane.showMessageDialog(this, "El costo de revisión debe ser un número válido.",
+                            "Datos inválidos", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
 
             ordenController.crearOrden(orden);
             lblFolioGenerado.setText(orden.getFolio());

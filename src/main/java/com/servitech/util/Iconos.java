@@ -17,6 +17,9 @@ public final class Iconos {
         String tipo = nombre.replace(".png", "");
         return new Dibujo(tipo, new Color(0x1B3A6B), 18);
     }
+    public static Icon logoTaller(int lado) {
+    return new Dibujo("logo_taller", Color.WHITE, lado);
+}
 
     public static Icon control(String tipo, Color color) {
         return new Dibujo(tipo, color, 16);
@@ -68,6 +71,25 @@ public final class Iconos {
                 case "eliminar" -> { g.drawLine(4, 5, 16, 5); g.drawLine(7, 5, 7, 3); g.drawLine(13, 5, 13, 3); g.drawRoundRect(5, 6, 10, 11, 2, 2); g.drawLine(8, 9, 8, 14); g.drawLine(12, 9, 12, 14); }
                 case "refrescar" -> { g.drawArc(3, 3, 14, 14, 45, 250); g.drawLine(14, 3, 17, 4); g.drawLine(17, 4, 16, 8); g.drawArc(3, 3, 14, 14, 225, 250); g.drawLine(6, 17, 3, 16); g.drawLine(3, 16, 4, 12); }
                 case "salir" -> { g.drawRoundRect(2, 3, 8, 14, 2, 2); g.drawLine(7, 10, 18, 10); g.drawLine(14, 6, 18, 10); g.drawLine(14, 14, 18, 10); }
+                case "logo_taller" -> {
+                // Insignia circular en azul medio
+                g.setColor(new Color(0x2E6FBA));
+                g.fill(new Ellipse2D.Double(0.5, 0.5, 19, 19));
+                g.setColor(Color.WHITE);
+                g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Ellipse2D.Double(0.5, 0.5, 19, 19));
+                // Llave de tuerca en diagonal
+                g.setStroke(new BasicStroke(2.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawLine(6, 15, 13, 8);
+                g.draw(new Ellipse2D.Double(4.2, 13.2, 3.6, 3.6));
+                g.draw(new Ellipse2D.Double(11.2, 4.2, 3.6, 3.6));
+                // Chispa (lo "electronico" del taller)
+                g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.drawLine(14, 10, 11, 13);
+                g.drawLine(11, 13, 13, 13);
+                g.drawLine(13, 13, 10, 16);
+                }
+                
                 default -> g.drawRoundRect(4, 4, 12, 12, 4, 4);
             }
             g.dispose();
