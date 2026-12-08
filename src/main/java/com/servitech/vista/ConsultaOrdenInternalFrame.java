@@ -18,6 +18,7 @@ import java.util.Iterator;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.table.DefaultTableModel;
 
 /**
  * 3.5 Consulta y seguimiento de orden por folio.
@@ -32,6 +33,13 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
     private final PilaHistorialEstados pilaHistorial = new PilaHistorialEstados();
 
     private final JTextField txtFolio = new JTextField();
+    private final DefaultTableModel modeloOrdenes = new DefaultTableModel(
+            new Object[]{"Folio", "Cliente", "Equipo", "Estado"}, 0) {
+        @Override public boolean isCellEditable(int fila, int columna) { return false; }
+    };
+    private final JTable tablaOrdenes = new JTable(modeloOrdenes);
+    private final JLabel estadoListado = new JLabel();
+    private boolean actualizandoListado;
     private final JLabel lblCliente = new JLabel("-");
     private final JLabel lblEquipo = new JLabel("-");
     private final JLabel lblFalla = new JLabel("-");
@@ -55,8 +63,8 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         txtFolio.getDocument().addDocumentListener(new DocumentListener() {
             private void invalidarResultado() {
-                ordenActual = null;
                 limpiarVista();
+                mostrarSeleccionDelListado();
             }
 
             @Override public void insertUpdate(DocumentEvent e) { invalidarResultado(); }
@@ -64,11 +72,15 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
             @Override public void changedUpdate(DocumentEvent e) { invalidarResultado(); }
         });
 
-        EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.CLIENTES);
+        cargarListado();
+        EventosSistema.suscribir(this, () -> {
+            refrescarOrdenActual();
+            cargarListado();
+        }, Tema.ORDENES, Tema.CLIENTES);
     }
 
     private void construirInterfaz() {
-        setSize(680, 460);
+        setSize(800, 615);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         FiltroCampo.aplicar(txtFolio, 20);
@@ -87,7 +99,27 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) buscarOrden();
             }
         });
-        add(panelBusqueda, BorderLayout.NORTH);
+        JPanel listado = new JPanel(new BorderLayout(0, 4));
+        listado.setOpaque(false);
+        listado.setBorder(BorderFactory.createTitledBorder("Todas las órdenes"));
+        tablaOrdenes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tablaOrdenes.setRowHeight(26);
+        JScrollPane scrollOrdenes = new com.servitech.util.DesplazamientoRedondeado(tablaOrdenes);
+        scrollOrdenes.setPreferredSize(new Dimension(0, 120));
+        listado.add(scrollOrdenes, BorderLayout.CENTER);
+        listado.add(estadoListado, BorderLayout.SOUTH);
+        tablaOrdenes.getSelectionModel().addListSelectionListener(e -> {
+            int fila = tablaOrdenes.getSelectedRow();
+            if (actualizandoListado || e.getValueIsAdjusting() || fila < 0) return;
+            txtFolio.setText((String) tablaOrdenes.getValueAt(fila, 0));
+            buscarOrden();
+        });
+
+        JPanel superior = new JPanel(new BorderLayout(0, 6));
+        superior.setOpaque(false);
+        superior.add(panelBusqueda, BorderLayout.NORTH);
+        superior.add(listado, BorderLayout.CENTER);
+        add(superior, BorderLayout.NORTH);
 
         JPanel centro = new JPanel();
         centro.setOpaque(false);
@@ -165,11 +197,51 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         add(panelAutorizacion, BorderLayout.SOUTH);
     }
 
+    private void cargarListado() {
+        try {
+            var ordenes = ordenController.listarTodas();
+            actualizandoListado = true;
+            modeloOrdenes.setRowCount(0);
+            for (OrdenServicio orden : ordenes) {
+                modeloOrdenes.addRow(new Object[]{orden.getFolio(), orden.getCliente().getNombreCompleto(),
+                        orden.getTipoEquipo() + " " + orden.getMarcaModelo(), orden.getEstado()});
+            }
+            mostrarSeleccionDelListado();
+            estadoListado.setText(ordenes.isEmpty() ? "No hay órdenes registradas." : "");
+        } catch (java.sql.SQLException ex) {
+            estadoListado.setText("No se pudo actualizar el listado de órdenes.");
+        } finally {
+            actualizandoListado = false;
+        }
+    }
+
+    private void mostrarSeleccionDelListado() {
+        boolean actualizandoAntes = actualizandoListado;
+        actualizandoListado = true;
+        try {
+            if (ordenActual != null) {
+                for (int fila = 0; fila < tablaOrdenes.getRowCount(); fila++) {
+                    if (ordenActual.getFolio().equals(tablaOrdenes.getValueAt(fila, 0))) {
+                        tablaOrdenes.setRowSelectionInterval(fila, fila);
+                        tablaOrdenes.scrollRectToVisible(tablaOrdenes.getCellRect(fila, 0, true));
+                        return;
+                    }
+                }
+            }
+            tablaOrdenes.clearSelection();
+        } finally {
+            actualizandoListado = actualizandoAntes;
+        }
+    }
+
     private void buscarOrden() {
         String folio = txtFolio.getText().trim().toUpperCase();
         ordenActual = null;
         limpiarVista();
-        if (folio.isEmpty()) return;
+        if (folio.isEmpty()) {
+            mostrarSeleccionDelListado();
+            return;
+        }
         try {
             ordenActual = ordenController.buscarPorFolio(folio);
             if (ordenActual == null) {
@@ -182,6 +254,8 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error al buscar la orden:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
+        } finally {
+            mostrarSeleccionDelListado();
         }
     }
 
@@ -324,21 +398,32 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         if (!destino.getName().toLowerCase().endsWith(".pdf")) {
             destino = new File(destino.getParentFile(), destino.getName() + ".pdf");
         }
+        if (destino.exists() && JOptionPane.showConfirmDialog(this,
+                "Ya existe un archivo con ese nombre. ¿Quieres reemplazarlo?",
+                "Confirmar reemplazo", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
 
         try {
             // Carga las refacciones asociadas antes de generar el PDF
             ordenActual.setDetalles(ordenController.listarDetalles(ordenActual.getIdOrden()));
             GeneradorReportePDF.generarOrdenInterna(ordenActual, destino);
-
-            int abrir = JOptionPane.showConfirmDialog(this,
-                    "PDF generado en:\n" + destino.getAbsolutePath() + "\n\n¿Deseas abrirlo ahora?",
-                    "Documento generado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
-            if (abrir == JOptionPane.YES_OPTION && Desktop.isDesktopSupported()) {
-                Desktop.getDesktop().open(destino);
-            }
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo generar el PDF:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        int abrir = JOptionPane.showConfirmDialog(this,
+                "PDF generado en:\n" + destino.getAbsolutePath() + "\n\n¿Deseas abrirlo ahora?",
+                "Documento generado", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+        if (abrir != JOptionPane.YES_OPTION) return;
+        try {
+            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                throw new java.io.IOException("No hay un visor disponible.");
+            }
+            Desktop.getDesktop().open(destino);
+        } catch (java.io.IOException | UnsupportedOperationException | SecurityException ex) {
+            JOptionPane.showMessageDialog(this,
+                    "El PDF quedó guardado en:\n" + destino.getAbsolutePath() + "\n\nNo se pudo abrir: " + ex.getMessage(),
+                    "PDF guardado", JOptionPane.WARNING_MESSAGE);
         }
     }
 }

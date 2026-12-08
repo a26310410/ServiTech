@@ -180,7 +180,8 @@ class LogicaTest {
         orden.setTipoEquipo("Laptop");
         orden.setMarcaModelo("Equipo PDF");
         orden.setEstado("Entregado");
-        orden.setDiagnosticoTecnico("Cambio de bateria");
+        orden.setCostoTotal(150);
+        orden.setDiagnosticoTecnico("Cambio de bateria 🔧 " + "W".repeat(180));
         orden.setCostoManoObra(100);
         Refaccion pieza = new Refaccion(1, "BAT-1", "Bateria laptop", 80, 2, 1);
         orden.getDetalles().add(new DetalleOrden(1, pieza, 1, 0, ""));
@@ -194,7 +195,8 @@ class LogicaTest {
                 assertTrue(texto.contains("Cliente PDF"));
                 assertTrue(texto.contains("Cambio de bateria"));
                 assertTrue(texto.contains("Bateria laptop"));
-                assertTrue(texto.contains("$180.00 MXN"));
+                assertTrue(texto.contains("Total cobrado: $150.00 MXN"));
+                assertEquals(180, texto.chars().filter(letra -> letra == 'W').count());
             }
         } finally {
             java.nio.file.Files.deleteIfExists(pdf.toPath());

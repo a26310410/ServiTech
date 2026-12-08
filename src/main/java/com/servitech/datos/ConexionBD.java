@@ -3,6 +3,8 @@ package com.servitech.datos;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
@@ -30,6 +32,22 @@ public class ConexionBD {
     }
 
     private ConexionBD() { }
+
+    static long consultarProximoId(Connection con, String consultaTabla) throws SQLException {
+        try (Statement consulta = con.createStatement()) {
+            if (con.getMetaData().getDatabaseMajorVersion() >= 8
+                    && !con.getMetaData().getDatabaseProductVersion().contains("MariaDB")) {
+                consulta.execute("SET SESSION information_schema_stats_expiry = 0");
+            }
+            try (ResultSet tabla = consulta.executeQuery(consultaTabla)) {
+                if (tabla.next()) {
+                    long id = tabla.getLong("Auto_increment");
+                    if (id > 0) return id;
+                }
+                throw new SQLException("No se pudo consultar el próximo identificador.");
+            }
+        }
+    }
 
     public static Connection obtenerConexion() throws SQLException {
         Properties configuracion = new Properties();

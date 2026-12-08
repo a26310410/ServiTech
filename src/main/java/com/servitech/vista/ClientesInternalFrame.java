@@ -31,6 +31,7 @@ public class ClientesInternalFrame extends JInternalFrame {
     };
     private final JTable tabla = new JTable(modeloTabla);
 
+    private final JTextField txtId = new JTextField();
     private final JTextField txtNombre = new JTextField();
     private final JTextField txtTelefono = new JTextField();
     private final JTextField txtCorreo = new JTextField();
@@ -50,7 +51,7 @@ public class ClientesInternalFrame extends JInternalFrame {
     }
 
     private void construirInterfaz() {
-        setSize(680, 450);
+        setSize(680, 500);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         FiltroCampo.aplicar(txtNombre, 150);
@@ -107,6 +108,9 @@ public class ClientesInternalFrame extends JInternalFrame {
                 BorderFactory.createTitledBorder("Datos del cliente")));
         form.setPreferredSize(new Dimension(260, 0));
 
+        txtId.setEditable(false);
+        txtId.setToolTipText("El ID se confirma al registrar el cliente.");
+        form.add(campo("ID (automático)", txtId));
         form.add(campo("Nombre completo", txtNombre));
         form.add(campo("Telefono", txtTelefono));
         form.add(campo("Correo electronico", txtCorreo));
@@ -150,6 +154,7 @@ public class ClientesInternalFrame extends JInternalFrame {
 
     private void cargarTabla(String filtro) {
         try {
+            if (clienteSeleccionado == null) mostrarProximoId();
             List<Cliente> lista = controlador.buscar(filtro);
             modeloTabla.setRowCount(0);
             for (Cliente c : lista) {
@@ -172,6 +177,7 @@ public class ClientesInternalFrame extends JInternalFrame {
             clienteSeleccionado = new ClienteController().listar().stream()
                     .filter(c -> c.getIdCliente() == id).findFirst().orElse(null);
             if (clienteSeleccionado == null) return;
+            txtId.setText(Integer.toString(clienteSeleccionado.getIdCliente()));
             txtNombre.setText(clienteSeleccionado.getNombreCompleto());
             txtTelefono.setText(clienteSeleccionado.getTelefono());
             txtCorreo.setText(clienteSeleccionado.getCorreo());
@@ -179,6 +185,14 @@ public class ClientesInternalFrame extends JInternalFrame {
             btnEliminar.setEnabled(true);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void mostrarProximoId() {
+        try {
+            txtId.setText(Long.toString(controlador.consultarProximoId()));
+        } catch (java.sql.SQLException ex) {
+            txtId.setText("Se asignará al registrar");
         }
     }
 

@@ -8,32 +8,89 @@ import java.util.List;
 /** Acceso a datos (CRUD) para la tabla refaccion (inventario). */
 public class RefaccionDAO {
 
+    public String consultarProximoCodigo() throws SQLException {
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            long numero = ConexionBD.consultarProximoId(con, "SHOW TABLE STATUS LIKE 'refaccion'");
+            try (PreparedStatement buscar = con.prepareStatement("SELECT 1 FROM refaccion WHERE codigo=?")) {
+                for (;; numero++) {
+                    String codigo = formatearCodigo(numero);
+                    buscar.setString(1, codigo);
+                    try (ResultSet coincidencia = buscar.executeQuery()) {
+                        if (!coincidencia.next()) return codigo;
+                    }
+                }
+            }
+        }
+    }
+
+    private static String formatearCodigo(long numero) {
+        return String.format(java.util.Locale.ROOT, "R-%03d", numero);
+    }
+
     public void insertar(Refaccion r) throws SQLException {
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            r.setIdRefaccion(insertar(con, r, r.getCodigo()));
+        }
+    }
+
+    public void insertarConCodigoAutomatico(Refaccion r) throws SQLException {
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            con.setAutoCommit(false);
+            try {
+                int id = insertar(con, r, null);
+                String codigo = asignarCodigo(con, id);
+                con.commit();
+                r.setIdRefaccion(id);
+                r.setCodigo(codigo);
+            } catch (SQLException ex) {
+                con.rollback();
+                throw ex;
+            }
+        }
+    }
+
+    private String asignarCodigo(Connection con, int id) throws SQLException {
+        try (PreparedStatement ps = con.prepareStatement("UPDATE refaccion SET codigo=? WHERE id_refaccion=?")) {
+            ps.setInt(2, id);
+            for (long numero = id; ; numero++) {
+                String codigo = formatearCodigo(numero);
+                ps.setString(1, codigo);
+                try {
+                    ps.executeUpdate();
+                    return codigo;
+                } catch (SQLIntegrityConstraintViolationException ex) {
+                    // Un código de una refacción anterior puede ocupar este número.
+                    if (ex.getErrorCode() != 1062) throw ex;
+                }
+            }
+        }
+    }
+
+    private int insertar(Connection con, Refaccion r, String codigo) throws SQLException {
         String sql = "INSERT INTO refaccion (codigo, nombre, precio_venta, stock_actual, stock_minimo) VALUES (?,?,?,?,?)";
-        try (Connection con = ConexionBD.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, r.getCodigo());
+        try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, codigo);
             ps.setString(2, r.getNombre());
             ps.setDouble(3, r.getPrecioVenta());
             ps.setInt(4, r.getStockActual());
             ps.setInt(5, r.getStockMinimo());
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
-                if (rs.next()) r.setIdRefaccion(rs.getInt(1));
+                if (rs.next()) return rs.getInt(1);
+                throw new SQLException("No se generó el identificador de la refacción.");
             }
         }
     }
 
     public void actualizar(Refaccion r) throws SQLException {
-        String sql = "UPDATE refaccion SET codigo=?, nombre=?, precio_venta=?, stock_actual=?, stock_minimo=? WHERE id_refaccion=?";
+        String sql = "UPDATE refaccion SET nombre=?, precio_venta=?, stock_actual=?, stock_minimo=? WHERE id_refaccion=?";
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, r.getCodigo());
-            ps.setString(2, r.getNombre());
-            ps.setDouble(3, r.getPrecioVenta());
-            ps.setInt(4, r.getStockActual());
-            ps.setInt(5, r.getStockMinimo());
-            ps.setInt(6, r.getIdRefaccion());
+            ps.setString(1, r.getNombre());
+            ps.setDouble(2, r.getPrecioVenta());
+            ps.setInt(3, r.getStockActual());
+            ps.setInt(4, r.getStockMinimo());
+            ps.setInt(5, r.getIdRefaccion());
             if (ps.executeUpdate() == 0) throw new SQLException("No se encontro la refaccion para actualizar.");
         }
     }

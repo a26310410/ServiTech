@@ -18,12 +18,64 @@ import javax.swing.JComponent;
 import javax.swing.JInternalFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.plaf.basic.BasicDesktopIconUI;
 import javax.swing.plaf.basic.BasicInternalFrameUI;
 
 public class RoundedInternalFrameUI extends BasicInternalFrameUI {
 
     public RoundedInternalFrameUI(JInternalFrame frame) {
         super(frame);
+    }
+
+    @Override
+    public void installUI(JComponent componente) {
+        super.installUI(componente);
+        frame.getDesktopIcon().setUI(new IconoMinimizadoUI());
+    }
+
+    private static class IconoMinimizadoUI extends BasicDesktopIconUI {
+        @Override
+        protected void installComponents() {
+            JPanel barra = new JPanel(new BorderLayout(4, 0));
+            barra.setBackground(new Color(0x1B3A6B));
+            barra.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 4));
+            JLabel titulo = new JLabel(frame.getTitle());
+            titulo.setForeground(Color.WHITE);
+            titulo.setToolTipText(frame.getTitle());
+            barra.add(titulo, BorderLayout.CENTER);
+
+            JPanel controles = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+            controles.setOpaque(false);
+            Control restaurar = new Control("restaurar", false, () -> {
+                try {
+                    frame.setIcon(false);
+                    frame.setSelected(true);
+                    frame.toFront();
+                } catch (java.beans.PropertyVetoException ignored) { }
+            });
+            restaurar.setToolTipText("Restaurar ventana");
+            controles.add(restaurar);
+            if (frame.isClosable()) {
+                Control cerrar = new Control("cerrar", true, frame::doDefaultCloseAction);
+                cerrar.setToolTipText("Cerrar ventana");
+                controles.add(cerrar);
+            }
+            barra.add(controles, BorderLayout.EAST);
+            iconPane = barra;
+            desktopIcon.setBorder(BorderFactory.createEmptyBorder());
+            desktopIcon.setLayout(new BorderLayout());
+            desktopIcon.add(iconPane, BorderLayout.CENTER);
+        }
+
+        @Override
+        public Dimension getPreferredSize(JComponent componente) {
+            return new Dimension(235, 34);
+        }
+
+        @Override
+        public Dimension getMinimumSize(JComponent componente) {
+            return getPreferredSize(componente);
+        }
     }
 
     @Override
@@ -173,6 +225,7 @@ public class RoundedInternalFrameUI extends BasicInternalFrameUI {
             String nombreAccesible = switch (tipo) {
                 case "minimizar" -> "minimizar";
                 case "maximizar" -> "maximizar";
+                case "restaurar" -> "restaurar";
                 default -> "cerrar";
             };
             getAccessibleContext().setAccessibleName(nombreAccesible);

@@ -11,6 +11,10 @@ public class ClienteController {
 
     private final ClienteDAO clienteDAO = new ClienteDAO();
 
+    public long consultarProximoId() throws SQLException {
+        return clienteDAO.consultarProximoId();
+    }
+
     public void guardar(Cliente cliente) throws SQLException {
         validar(cliente);
         if (cliente.getIdCliente() == 0) {

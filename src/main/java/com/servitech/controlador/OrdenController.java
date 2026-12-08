@@ -44,6 +44,10 @@ public class OrdenController {
         return ordenDAO.buscarPorFolio(folio);
     }
 
+    public String consultarProximoFolio() throws SQLException {
+        return ordenDAO.consultarProximoFolio();
+    }
+
     /** Autoriza o rechaza el presupuesto de reparacion (RQF09, RQF10). */
     public void registrarAutorizacion(OrdenServicio orden, boolean autoriza, double cuotaRevision) throws SQLException {
         if (orden == null || orden.getIdOrden() <= 0) throw new IllegalArgumentException("Selecciona una orden registrada.");
@@ -175,6 +179,10 @@ public class OrdenController {
 
     public List<OrdenServicio> listarRecientes(int limite) throws SQLException {
         return ordenDAO.listarRecientes(limite);
+    }
+
+    public List<OrdenServicio> listarTodas() throws SQLException {
+        return ordenDAO.listarTodas();
     }
 
     public int contarAbiertas() throws SQLException {

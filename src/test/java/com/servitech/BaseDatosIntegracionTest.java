@@ -505,7 +505,7 @@ class BaseDatosIntegracionTest {
                 ventana.abrirVentana("inventario", () -> new com.servitech.vista.RefaccionesInternalFrame(ventana));
                 JInternalFrame inventario = buscarVentana(ventana, "Inventario de refacciones");
                 assertNotNull(inventario);
-                campo(inventario, "txtCodigo").setText("VISTA-TEST");
+                assertFalse(campo(inventario, "txtCodigo").isEditable());
                 campo(inventario, "txtNombre").setText("Pieza vista aislada");
                 campo(inventario, "txtPrecio").setText("45.50");
                 campo(inventario, "txtStockActual").setText("4");
@@ -517,9 +517,12 @@ class BaseDatosIntegracionTest {
                 assertNotNull(tabla);
                 int fila = -1;
                 for (int i = 0; i < tabla.getRowCount(); i++) {
-                    if ("VISTA-TEST".equals(tabla.getValueAt(i, 1))) fila = i;
+                    if ("Pieza vista aislada".equals(tabla.getValueAt(i, 2))) fila = i;
                 }
                 assertTrue(fila >= 0);
+                String codigoGenerado = (String) tabla.getValueAt(fila, 1);
+                assertEquals(String.format(java.util.Locale.ROOT, "R-%03d", tabla.getValueAt(fila, 0)),
+                        codigoGenerado);
                 tabla.setRowSelectionInterval(fila, fila);
                 tabla.dispatchEvent(new java.awt.event.MouseEvent(tabla, java.awt.event.MouseEvent.MOUSE_CLICKED,
                         System.currentTimeMillis(), 0, 5, 5, 2, false));
@@ -531,12 +534,13 @@ class BaseDatosIntegracionTest {
                     if ("Pieza editada vista".equals(tabla.getValueAt(i, 2))) editada = i;
                 }
                 assertTrue(editada >= 0);
+                assertEquals(codigoGenerado, tabla.getValueAt(editada, 1));
                 tabla.setRowSelectionInterval(editada, editada);
                 tabla.dispatchEvent(new java.awt.event.MouseEvent(tabla, java.awt.event.MouseEvent.MOUSE_CLICKED,
                         System.currentTimeMillis(), 0, 5, 5, 2, false));
                 boton(inventario, "Eliminar").doClick();
                 for (int i = 0; i < tabla.getRowCount(); i++) {
-                    assertNotEquals("VISTA-TEST", tabla.getValueAt(i, 1));
+                    assertNotEquals(codigoGenerado, tabla.getValueAt(i, 1));
                 }
             } finally {
                 dialogos.stop();
@@ -677,9 +681,18 @@ class BaseDatosIntegracionTest {
                 ventana.abrirVentana("cobro-vista", () -> new com.servitech.vista.CobroInternalFrame(ventana));
                 JInternalFrame vista = buscarVentana(ventana, "Cierre de orden y entrega");
                 assertNotNull(vista);
-                campo(vista, "txtFolio").setText(orden.getFolio());
+                javax.swing.JComboBox<?> selector = (javax.swing.JComboBox<?>) valorCampo(vista, "selectorOrden");
+                int indice = -1;
+                for (int i = 1; i < selector.getItemCount(); i++) {
+                    if (selector.getItemAt(i).toString().startsWith(orden.getFolio() + " | ")) {
+                        indice = i;
+                        break;
+                    }
+                }
+                assertTrue(indice > 0, "La orden debe aparecer en el selector");
                 dialogos.start();
-                boton(vista, "Buscar").doClick();
+                selector.setSelectedIndex(indice);
+                assertEquals(orden.getFolio(), campo(vista, "txtFolio").getText());
                 assertEquals("$175.50 MXN", ((javax.swing.JLabel) valorCampo(vista, "lblTotal")).getText());
                 javax.swing.table.DefaultTableModel costos = (javax.swing.table.DefaultTableModel) valorCampo(vista, "modeloCostos");
                 assertEquals("Cuota de revision", costos.getValueAt(0, 0));
@@ -1733,7 +1746,6 @@ class BaseDatosIntegracionTest {
                 ventana.abrirVentana("inventario-validacion", () -> new com.servitech.vista.RefaccionesInternalFrame(ventana));
                 JInternalFrame vista = buscarVentana(ventana, "Inventario de refacciones");
                 dialogos.start();
-                campo(vista, "txtCodigo").setText("INVALIDA-1");
                 campo(vista, "txtNombre").setText("Datos invalidos");
                 campo(vista, "txtPrecio").setText("-1");
                 campo(vista, "txtStockActual").setText("2");
@@ -1866,6 +1878,13 @@ class BaseDatosIntegracionTest {
                 assertFalse(vista.isMaximum());
                 minimizar.doClick();
                 assertTrue(vista.isIcon());
+                JButton restaurar = botonAccesible(vista.getDesktopIcon(), "restaurar");
+                assertNotNull(restaurar);
+                assertNotNull(restaurar.getIcon());
+                assertTrue(restaurar.isShowing());
+                restaurar.doClick();
+                assertFalse(vista.isIcon());
+                minimizar.doClick();
                 principal.abrirVentana("clientes-controles", () -> new com.servitech.vista.ClientesInternalFrame(principal));
                 assertFalse(vista.isIcon(), "Abrir una ventana minimizada debe restaurarla");
                 cerrar.doClick();

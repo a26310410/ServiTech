@@ -38,7 +38,8 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
     private final JCheckBox chkPantallaRayada = new JCheckBox("Pantalla rayada");
     private final JCheckBox chkSinBateria = new JCheckBox("Sin bateria");
 
-    private final JLabel lblFolioGenerado = new JLabel("(se genera al guardar)");
+    private final JLabel lblFolioGenerado = new JLabel();
+    private final JLabel lblTituloFolio = new JLabel("Folio automático:");
     private final JLabel lblFechaRecepcion = new JLabel(Formato.fechaHora(java.time.LocalDateTime.now()));
     private final JTextField txtCuotaRevision = new JTextField("150.00");
     private JButton btnGenerar;
@@ -49,8 +50,10 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
         cargarClientes(null);
+        mostrarProximoFolio();
 
         EventosSistema.suscribir(this, () -> cargarClientes(txtBuscarCliente.getText()), Tema.CLIENTES);
+        EventosSistema.suscribir(this, this::mostrarProximoFolio, Tema.ORDENES);
     }
 
     private void construirInterfaz() {
@@ -132,7 +135,6 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
                 BorderFactory.createTitledBorder("Resumen y acciones")));
         derecha.setPreferredSize(new Dimension(250, 0));
 
-        JLabel lblTituloFolio = new JLabel("Folio generado:");
         lblTituloFolio.setAlignmentX(Component.LEFT_ALIGNMENT);
         derecha.add(lblTituloFolio);
 
@@ -254,6 +256,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             }
 
             ordenController.crearOrden(orden);
+            lblTituloFolio.setText("Folio generado:");
             lblFolioGenerado.setText(orden.getFolio());
             lblFechaRecepcion.setText(Formato.fechaHora(orden.getFechaIngreso())); // <-- Sincroniza la hora exacta guardada en BD
             btnGenerar.setEnabled(false);
@@ -276,6 +279,17 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         }
     }
 
+    private void mostrarProximoFolio() {
+        if (!btnGenerar.isEnabled()) return;
+        lblTituloFolio.setText("Folio automático:");
+        lblFolioGenerado.setToolTipText("El folio se confirma al registrar la orden.");
+        try {
+            lblFolioGenerado.setText(ordenController.consultarProximoFolio());
+        } catch (java.sql.SQLException ex) {
+            lblFolioGenerado.setText("Se asignará al registrar");
+        }
+    }
+
     private void limpiar() {
         txtMarcaModelo.setText("");
         txtNumeroSerie.setText("");
@@ -283,9 +297,9 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         chkConCargador.setSelected(false);
         chkPantallaRayada.setSelected(false);
         chkSinBateria.setSelected(false);
-        lblFolioGenerado.setText("(se genera al guardar)");
         lblFechaRecepcion.setText(Formato.fechaHora(java.time.LocalDateTime.now())); // <-- Refresca el reloj para la siguiente orden
         txtCuotaRevision.setText("150.00");
         btnGenerar.setEnabled(true);
+        mostrarProximoFolio();
     }
 }

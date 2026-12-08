@@ -11,12 +11,19 @@ public class RefaccionController {
 
     private final RefaccionDAO refaccionDAO = new RefaccionDAO();
 
+    public String consultarProximoCodigo() throws SQLException {
+        return refaccionDAO.consultarProximoCodigo();
+    }
+
     public void guardar(Refaccion r) throws SQLException {
-        validar(r);
-        if (r.getIdRefaccion() == 0) {
-            refaccionDAO.insertar(r);
-        } else {
+        validarDatos(r);
+        if (r.getIdRefaccion() != 0) {
             refaccionDAO.actualizar(r);
+        } else if (r.getCodigo() == null || r.getCodigo().isBlank()) {
+            refaccionDAO.insertarConCodigoAutomatico(r);
+        } else {
+            r.setCodigo(Validaciones.codigoRefaccion(r.getCodigo()));
+            refaccionDAO.insertar(r);
         }
     }
 
@@ -32,9 +39,8 @@ public class RefaccionController {
         return refaccionDAO.listarBajoMinimo();
     }
 
-    private void validar(Refaccion r) {
+    private void validarDatos(Refaccion r) {
         if (r == null) throw new IllegalArgumentException("Captura los datos de la refaccion.");
-        r.setCodigo(Validaciones.codigoRefaccion(r.getCodigo()));
         r.setNombre(Validaciones.textoObligatorio(r.getNombre(), "El nombre de la refaccion", 100));
         Validaciones.monto(r.getPrecioVenta(), "El precio");
         if (r.getStockActual() < 0 || r.getStockMinimo() < 0

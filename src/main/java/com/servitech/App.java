@@ -66,6 +66,7 @@ public class App {
             UIManager.put("TitledBorder.font", new FontUIResource("Segoe UI", java.awt.Font.BOLD, 13));
             UIManager.put("PopupMenu.border", new BordeRedondeado(new Color(0x5C6B7A), 14));
             UIManager.put("ScrollPane.border", javax.swing.BorderFactory.createEmptyBorder());
+            UIManager.put("ScrollBarUI", "com.servitech.util.BarraDesplazamientoUI");
             Painter<JComponent> boton = (g, componente, ancho, alto) -> pintarBoton(g, componente, ancho, alto);
             for (String estado : new String[]{"Enabled", "MouseOver", "Pressed", "Focused", "Focused+MouseOver", "Focused+Pressed", "Default", "Default+Focused", "Default+MouseOver", "Default+Focused+MouseOver", "Default+Pressed", "Default+Focused+Pressed", "Disabled"}) {
                 UIManager.put("Button[" + estado + "].backgroundPainter", boton);

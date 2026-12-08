@@ -33,6 +33,17 @@ public class OrdenServicioDAO {
         }
     }
 
+    public String consultarProximoFolio() throws SQLException {
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            return formatearFolio(ConexionBD.consultarProximoId(con,
+                    "SHOW TABLE STATUS WHERE Name = 'orden_servicio'"));
+        }
+    }
+
+    private static String formatearFolio(long id) {
+        return String.format(java.util.Locale.ROOT, "OS-%04d", id);
+    }
+
     /** Crea una nueva orden y le genera un folio tipo OS-0001 a partir del id autogenerado (RQF05, RQF06, RQF07). */
     public void insertar(OrdenServicio o) throws SQLException {
         String sql = "INSERT INTO orden_servicio (id_cliente, tipo_equipo, marca_modelo, falla_reportada, "
@@ -58,7 +69,7 @@ public class OrdenServicioDAO {
                         id = rs.getInt(1);
                     }
                 }
-                String folio = String.format("OS-%04d", id);
+                String folio = formatearFolio(id);
                 try (PreparedStatement ps = con.prepareStatement("UPDATE orden_servicio SET folio=? WHERE id_orden=?")) {
                     ps.setString(1, folio);
                     ps.setInt(2, id);
@@ -328,13 +339,22 @@ public class OrdenServicioDAO {
     }
 
     public List<OrdenServicio> listarRecientes(int limite) throws SQLException {
+        return listarPorFecha(limite);
+    }
+
+    public List<OrdenServicio> listarTodas() throws SQLException {
+        return listarPorFecha(null);
+    }
+
+    private List<OrdenServicio> listarPorFecha(Integer limite) throws SQLException {
         List<OrdenServicio> lista = new ArrayList<>();
         String sql = "SELECT o.*, c.nombre_completo, c.telefono, c.correo, c.fecha_registro "
                 + "FROM orden_servicio o JOIN cliente c ON o.id_cliente = c.id_cliente "
-                + "ORDER BY o.fecha_ingreso DESC, o.id_orden DESC LIMIT ?";
+                + "WHERE o.folio IS NOT NULL ORDER BY o.fecha_ingreso DESC, o.id_orden DESC"
+                + (limite == null ? "" : " LIMIT ?");
         try (Connection con = abrirConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, limite);
+            if (limite != null) ps.setInt(1, limite);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) lista.add(mapear(rs));
             }

@@ -58,7 +58,8 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        FiltroCampo.aplicar(txtCodigo, 20);
+        txtCodigo.setEditable(false);
+        txtCodigo.setToolTipText("El código se confirma al registrar la refacción.");
         FiltroCampo.aplicar(txtNombre, 100);
         FiltroCampo.aplicar(txtPrecio, 11);
         FiltroCampo.aplicar(txtStockActual, 7);
@@ -87,7 +88,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Registrar / editar refaccion")));
         form.setPreferredSize(new Dimension(250, 0));
-        form.add(campo("Codigo", txtCodigo));
+        form.add(campo("Código (automático)", txtCodigo));
         form.add(campo("Nombre", txtNombre));
         form.add(campo("Precio de venta", txtPrecio));
         form.add(campo("Stock actual", txtStockActual));
@@ -150,9 +151,18 @@ public class RefaccionesInternalFrame extends JInternalFrame {
             lblAviso.setText(bajoMinimo > 0
                     ? "⚠ " + bajoMinimo + " refaccion(es) estan por debajo de su stock minimo. Revisa la columna de estado."
                     : " ");
+            if (refaccionSeleccionada == null) mostrarProximoCodigo();
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "Error al consultar el inventario:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void mostrarProximoCodigo() {
+        try {
+            txtCodigo.setText(controlador.consultarProximoCodigo());
+        } catch (java.sql.SQLException ex) {
+            txtCodigo.setText("Se asignará al registrar");
         }
     }
 
@@ -190,7 +200,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
     }
 
     private Refaccion leerFormulario(Refaccion r) {
-        r.setCodigo(txtCodigo.getText().trim());
         r.setNombre(txtNombre.getText().trim());
         r.setPrecioVenta(parseDouble(txtPrecio.getText()));
         r.setStockActual(parseInt(txtStockActual.getText()));
@@ -203,8 +212,8 @@ public class RefaccionesInternalFrame extends JInternalFrame {
             Refaccion r = leerFormulario(new Refaccion());
             controlador.guardar(r);
             limpiarFormulario();
-            cargarTabla();
             EventosSistema.notificar(Tema.INVENTARIO);
+            seleccionarRefaccion(r.getIdRefaccion());
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Precio y stock deben ser numeros validos.",
                     "Datos invalidos", JOptionPane.WARNING_MESSAGE);

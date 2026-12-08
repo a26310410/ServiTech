@@ -9,6 +9,12 @@ import java.util.List;
 /** Acceso a datos (CRUD) para la tabla cliente. */
 public class ClienteDAO {
 
+    public long consultarProximoId() throws SQLException {
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            return ConexionBD.consultarProximoId(con, "SHOW TABLE STATUS LIKE 'cliente'");
+        }
+    }
+
     public void insertar(Cliente c) throws SQLException {
         String sql = "INSERT INTO cliente (nombre_completo, telefono, correo, fecha_registro) VALUES (?,?,?,?)";
         try (Connection con = ConexionBD.obtenerConexion();

@@ -77,7 +77,9 @@ public class GeneradorReportePDF {
             if (detalles != null) {
                 for (DetalleOrden d : detalles) costoTotal += d.getPrecioSubtotal();
             }
-            escritor.escribir("Costo total estimado: " + Formato.moneda(costoTotal), PDType1Font.HELVETICA_BOLD, 13);
+            boolean entregada = "Entregado".equalsIgnoreCase(orden.getEstado());
+            escritor.escribir((entregada ? "Total cobrado: " : "Costo total estimado: ")
+                    + Formato.moneda(entregada ? orden.getCostoTotal() : costoTotal), PDType1Font.HELVETICA_BOLD, 13);
 
             escritor.cerrar();
             documento.save(destino);
@@ -127,11 +129,39 @@ public class GeneradorReportePDF {
         }
 
         void escribir(String texto, PDType1Font fuente, float tamano) throws IOException {
+            StringBuilder linea = new StringBuilder();
+            float ancho = 0;
+            float anchoMaximo = PDRectangle.LETTER.getWidth() - 2 * MARGEN;
+            String contenido = texto == null ? "" : texto;
+            for (int i = 0; i < contenido.length();) {
+                int codigo = contenido.codePointAt(i);
+                i += Character.charCount(codigo);
+                String caracter = Character.isWhitespace(codigo) || Character.isISOControl(codigo)
+                        ? " " : new String(Character.toChars(codigo));
+                float anchoCaracter;
+                try {
+                    anchoCaracter = fuente.getStringWidth(caracter) * tamano / 1000;
+                } catch (IllegalArgumentException ex) {
+                    caracter = "?";
+                    anchoCaracter = fuente.getStringWidth(caracter) * tamano / 1000;
+                }
+                if (ancho + anchoCaracter > anchoMaximo && !linea.isEmpty()) {
+                    escribirLinea(linea.toString(), fuente, tamano);
+                    linea.setLength(0);
+                    ancho = 0;
+                }
+                linea.append(caracter);
+                ancho += anchoCaracter;
+            }
+            escribirLinea(linea.toString(), fuente, tamano);
+        }
+
+        private void escribirLinea(String texto, PDType1Font fuente, float tamano) throws IOException {
             if (y < MARGEN) nuevaPagina();
             flujo.beginText();
             flujo.setFont(fuente, tamano);
             flujo.newLineAtOffset(MARGEN, y);
-            flujo.showText(texto == null ? "" : texto);
+            flujo.showText(texto);
             flujo.endText();
             y -= ALTO_LINEA;
         }

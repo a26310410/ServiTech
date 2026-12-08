@@ -65,6 +65,12 @@ public final class Iconos {
                 }
                 case "minimizar" -> g.drawLine(5, 10, 15, 10);
                 case "maximizar" -> g.drawRoundRect(5, 5, 10, 10, 2, 2);
+                case "restaurar" -> {
+                    g.drawRoundRect(4, 7, 9, 9, 2, 2);
+                    g.drawLine(7, 4, 16, 4);
+                    g.drawLine(16, 4, 16, 13);
+                    g.drawLine(16, 13, 13, 13);
+                }
                 case "cerrar" -> { g.drawLine(6, 6, 14, 14); g.drawLine(14, 6, 6, 14); }
                 case "buscar" -> { g.draw(new Ellipse2D.Double(3, 3, 10, 10)); g.drawLine(11, 11, 17, 17); }
                 case "usuario" -> { g.draw(new Ellipse2D.Double(7, 3, 6, 6)); g.draw(new RoundRectangle2D.Double(3, 11, 14, 7, 4, 4)); }

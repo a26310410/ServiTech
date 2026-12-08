@@ -29,6 +29,7 @@ public class CobroInternalFrame extends JInternalFrame {
     private final OrdenController ordenController = new OrdenController();
 
     private final JTextField txtFolio = new JTextField();
+    private final JComboBox<OpcionOrden> selectorOrden = new JComboBox<>();
     private final DefaultTableModel modeloCostos = new DefaultTableModel(
             new Object[]{"Concepto", "Detalle", "Monto"}, 0) {
         @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -58,6 +59,8 @@ public class CobroInternalFrame extends JInternalFrame {
             @Override public void changedUpdate(DocumentEvent e) { invalidarResultado(); }
         });
 
+        cargarSelectorOrdenes();
+        EventosSistema.suscribir(this, this::cargarSelectorOrdenes, Tema.ORDENES, Tema.CLIENTES);
         EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }
 
@@ -80,7 +83,21 @@ public class CobroInternalFrame extends JInternalFrame {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) buscarOrden();
             }
         });
-        add(panelBusqueda, BorderLayout.NORTH);
+        selectorOrden.setPrototypeDisplayValue(new OpcionOrden("", "Selecciona una orden"));
+        selectorOrden.getAccessibleContext().setAccessibleName("Seleccionar una orden");
+        selectorOrden.addActionListener(e -> {
+            OpcionOrden opcion = (OpcionOrden) selectorOrden.getSelectedItem();
+            if (opcion == null || opcion.folio().isEmpty()) return;
+            selectorOrden.setSelectedIndex(0);
+            txtFolio.setText(opcion.folio());
+            buscarOrden();
+        });
+
+        JPanel panelSuperior = new JPanel(new BorderLayout(0, 6));
+        panelSuperior.setOpaque(false);
+        panelSuperior.add(panelBusqueda, BorderLayout.NORTH);
+        panelSuperior.add(selectorOrden, BorderLayout.CENTER);
+        add(panelSuperior, BorderLayout.NORTH);
 
         JPanel izquierda = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(6, 6));
         izquierda.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen de costos")));
@@ -123,6 +140,29 @@ public class CobroInternalFrame extends JInternalFrame {
         btnRegistrar.addActionListener(e -> registrarPago());
         add(btnRegistrar, BorderLayout.SOUTH);
         add(derecha, BorderLayout.EAST);
+    }
+
+    private record OpcionOrden(String folio, String etiqueta) {
+        @Override public String toString() { return etiqueta; }
+    }
+
+    private void cargarSelectorOrdenes() {
+        try {
+            List<OrdenServicio> ordenes = ordenController.listarTodas();
+            DefaultComboBoxModel<OpcionOrden> opciones = new DefaultComboBoxModel<>();
+            opciones.addElement(new OpcionOrden("", ordenes.isEmpty()
+                    ? "No hay órdenes registradas" : "Selecciona una orden"));
+            for (OrdenServicio orden : ordenes) {
+                opciones.addElement(new OpcionOrden(orden.getFolio(), orden.getFolio() + " | "
+                        + orden.getCliente().getNombreCompleto() + " | " + orden.getEstado()));
+            }
+            selectorOrden.setModel(opciones);
+            selectorOrden.setEnabled(!ordenes.isEmpty());
+        } catch (java.sql.SQLException ex) {
+            selectorOrden.setModel(new DefaultComboBoxModel<>(
+                    new OpcionOrden[]{new OpcionOrden("", "No se pudo cargar la lista de órdenes")}));
+            selectorOrden.setEnabled(false);
+        }
     }
 
     private void buscarOrden() {
