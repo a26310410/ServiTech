@@ -4,10 +4,10 @@ import com.servitech.controlador.ClienteController;
 import com.servitech.modelo.Cliente;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import com.servitech.util.PanelRedondeado;
 import java.awt.*;
 import java.awt.event.*;
@@ -35,6 +35,7 @@ public class ClientesInternalFrame extends JInternalFrame {
     private final JTextField txtNombre = new JTextField();
     private final JTextField txtTelefono = new JTextField();
     private final JTextField txtCorreo = new JTextField();
+    private JButton btnNuevo;
     private JButton btnGuardar;
     private JButton btnEliminar;
 
@@ -88,7 +89,7 @@ public class ClientesInternalFrame extends JInternalFrame {
 
         // --- Tabla de clientes ---
         tabla.setRowHeight(30);
-        tabla.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) cargarSeleccionEnFormulario();
@@ -116,23 +117,27 @@ public class ClientesInternalFrame extends JInternalFrame {
         form.add(campo("Correo electronico", txtCorreo));
         form.add(Box.createVerticalStrut(10));
 
-        JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
+        JPanel panelBotones = new JPanel(new GridLayout(4, 1, 0, 6));
         panelBotones.setOpaque(false);
-        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
-        JButton btnNuevo = new com.servitech.util.BotonRedondeado("Registrar", Iconos.archivo("agregar.png"));
+        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 155));
+        btnNuevo = new com.servitech.util.BotonRedondeado("Registrar", Iconos.archivo("agregar.png"));
         btnGuardar = new com.servitech.util.BotonRedondeado("Guardar cambios", Iconos.archivo("guardar.png"));
         btnEliminar = new com.servitech.util.BotonRedondeado("Eliminar", Iconos.archivo("eliminar.png"));
+        JButton btnLimpiar = new com.servitech.util.BotonRedondeado("Limpiar");
         btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
         btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
         btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
+        btnLimpiar.setHorizontalAlignment(SwingConstants.LEFT);
         btnNuevo.addActionListener(e -> registrar());
         btnGuardar.addActionListener(e -> guardar());
         btnEliminar.addActionListener(e -> eliminar());
+        btnLimpiar.addActionListener(e -> limpiarFormulario());
         btnGuardar.setEnabled(false);
         btnEliminar.setEnabled(false);
         panelBotones.add(btnNuevo);
         panelBotones.add(btnGuardar);
         panelBotones.add(btnEliminar);
+        panelBotones.add(btnLimpiar);
         form.add(panelBotones);
 
         add(form, BorderLayout.EAST);
@@ -181,6 +186,7 @@ public class ClientesInternalFrame extends JInternalFrame {
             txtNombre.setText(clienteSeleccionado.getNombreCompleto());
             txtTelefono.setText(clienteSeleccionado.getTelefono());
             txtCorreo.setText(clienteSeleccionado.getCorreo());
+            btnNuevo.setEnabled(false);
             btnGuardar.setEnabled(true);
             btnEliminar.setEnabled(true);
         } catch (Exception ex) {
@@ -202,12 +208,15 @@ public class ClientesInternalFrame extends JInternalFrame {
         txtTelefono.setText("");
         txtCorreo.setText("");
         tabla.clearSelection();
+        btnNuevo.setEnabled(true);
         btnGuardar.setEnabled(false);
         btnEliminar.setEnabled(false);
+        mostrarProximoId();
         txtNombre.requestFocus();
     }
 
     private void registrar() {
+        if (clienteSeleccionado != null) return;
         try {
             Cliente nuevo = new Cliente();
             nuevo.setNombreCompleto(txtNombre.getText().trim());
@@ -215,7 +224,6 @@ public class ClientesInternalFrame extends JInternalFrame {
             nuevo.setCorreo(txtCorreo.getText().trim());
             controlador.guardar(nuevo);
             txtBuscar.setText("");
-            cargarTabla(null);
             limpiarFormulario();
             EventosSistema.notificar(Tema.CLIENTES);
         } catch (IllegalArgumentException ex) {
@@ -235,24 +243,13 @@ public class ClientesInternalFrame extends JInternalFrame {
             c.setCorreo(txtCorreo.getText().trim());
             controlador.guardar(c);
             txtBuscar.setText("");
-            cargarTabla(null);
-            seleccionarCliente(c.getIdCliente());
+            limpiarFormulario();
             EventosSistema.notificar(Tema.CLIENTES);
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo guardar el cliente:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void seleccionarCliente(int idCliente) {
-        for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
-            if (((Number) modeloTabla.getValueAt(fila, 0)).intValue() == idCliente) {
-                tabla.setRowSelectionInterval(fila, fila);
-                tabla.scrollRectToVisible(tabla.getCellRect(fila, 0, true));
-                return;
-            }
         }
     }
 

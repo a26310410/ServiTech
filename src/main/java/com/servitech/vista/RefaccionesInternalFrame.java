@@ -4,10 +4,10 @@ import com.servitech.controlador.RefaccionController;
 import com.servitech.modelo.Refaccion;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -23,7 +23,6 @@ import javax.swing.table.DefaultTableModel;
 public class RefaccionesInternalFrame extends JInternalFrame {
 
     private static final Color AMBAR = new Color(0xF2994A);
-    private static final Color ROJO = new Color(0xE05252);
 
     private final RefaccionController controlador = new RefaccionController();
 
@@ -39,6 +38,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
     private final JTextField txtPrecio = new JTextField();
     private final JTextField txtStockActual = new JTextField();
     private final JTextField txtStockMinimo = new JTextField();
+    private JButton btnNuevo;
     private JButton btnGuardar;
     private JButton btnEliminar;
 
@@ -55,7 +55,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
     }
 
     private void construirInterfaz() {
-        setSize(680, 450);
+        setSize(680, 460);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         txtCodigo.setEditable(false);
@@ -72,6 +72,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         add(lblAviso, BorderLayout.NORTH);
 
         tabla.setRowHeight(30);
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         tabla.setDefaultRenderer(Object.class, new ResaltadoStockRenderer());
         tabla.setCursor(IconUtil.cursorLlave());
         tabla.addMouseListener(new MouseAdapter() {
@@ -101,22 +102,27 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         txtStockActual.addKeyListener(filtroEntero);
         txtStockMinimo.addKeyListener(filtroEntero);
 
-        JPanel panelBotones = new JPanel(new GridLayout(3, 1, 0, 6));
-        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
-        JButton btnNuevo = new com.servitech.util.BotonRedondeado("Registrar", Iconos.archivo("agregar.png"));
+        JPanel panelBotones = new JPanel(new GridLayout(4, 1, 0, 6));
+        panelBotones.setOpaque(false);
+        panelBotones.setMaximumSize(new Dimension(Integer.MAX_VALUE, 155));
+        btnNuevo = new com.servitech.util.BotonRedondeado("Registrar", Iconos.archivo("agregar.png"));
         btnGuardar = new com.servitech.util.BotonRedondeado("Guardar cambios", Iconos.archivo("guardar.png"));
         btnEliminar = new com.servitech.util.BotonRedondeado("Eliminar", Iconos.archivo("eliminar.png"));
+        JButton btnLimpiar = new com.servitech.util.BotonRedondeado("Limpiar");
         btnNuevo.setHorizontalAlignment(SwingConstants.LEFT);
         btnGuardar.setHorizontalAlignment(SwingConstants.LEFT);
         btnEliminar.setHorizontalAlignment(SwingConstants.LEFT);
+        btnLimpiar.setHorizontalAlignment(SwingConstants.LEFT);
         btnNuevo.addActionListener(e -> registrar());
         btnGuardar.addActionListener(e -> guardarCambios());
         btnEliminar.addActionListener(e -> eliminar());
+        btnLimpiar.addActionListener(e -> limpiarFormulario());
         btnGuardar.setEnabled(false);
         btnEliminar.setEnabled(false);
         panelBotones.add(btnNuevo);
         panelBotones.add(btnGuardar);
         panelBotones.add(btnEliminar);
+        panelBotones.add(btnLimpiar);
         form.add(panelBotones);
 
         add(form, BorderLayout.EAST);
@@ -124,6 +130,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
 
     private JPanel campo(String etiqueta, JTextField campo) {
         JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(4, 0, 4, 0));
         p.setMaximumSize(new Dimension(Integer.MAX_VALUE, 50));
         JLabel l = new JLabel(etiqueta);
@@ -179,6 +186,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
             txtPrecio.setText(String.valueOf(refaccionSeleccionada.getPrecioVenta()));
             txtStockActual.setText(String.valueOf(refaccionSeleccionada.getStockActual()));
             txtStockMinimo.setText(String.valueOf(refaccionSeleccionada.getStockMinimo()));
+            btnNuevo.setEnabled(false);
             btnGuardar.setEnabled(true);
             btnEliminar.setEnabled(true);
         } catch (Exception ex) {
@@ -188,14 +196,15 @@ public class RefaccionesInternalFrame extends JInternalFrame {
 
     private void limpiarFormulario() {
         refaccionSeleccionada = null;
-        txtCodigo.setText("");
         txtNombre.setText("");
         txtPrecio.setText("");
         txtStockActual.setText("");
         txtStockMinimo.setText("");
         tabla.clearSelection();
+        btnNuevo.setEnabled(true);
         btnGuardar.setEnabled(false);
         btnEliminar.setEnabled(false);
+        mostrarProximoCodigo();
         txtNombre.requestFocus();
     }
 
@@ -208,12 +217,12 @@ public class RefaccionesInternalFrame extends JInternalFrame {
     }
 
     private void registrar() {
+        if (refaccionSeleccionada != null) return;
         try {
             Refaccion r = leerFormulario(new Refaccion());
             controlador.guardar(r);
             limpiarFormulario();
             EventosSistema.notificar(Tema.INVENTARIO);
-            seleccionarRefaccion(r.getIdRefaccion());
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Precio y stock deben ser numeros validos.",
                     "Datos invalidos", JOptionPane.WARNING_MESSAGE);
@@ -230,8 +239,7 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         try {
             Refaccion r = leerFormulario(refaccionSeleccionada);
             controlador.guardar(r);
-            cargarTabla();
-            seleccionarRefaccion(r.getIdRefaccion());
+            limpiarFormulario();
             EventosSistema.notificar(Tema.INVENTARIO);
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Precio y stock deben ser numeros validos.",
@@ -241,16 +249,6 @@ public class RefaccionesInternalFrame extends JInternalFrame {
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(this, "No se pudo guardar la refaccion:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    private void seleccionarRefaccion(int idRefaccion) {
-        for (int fila = 0; fila < modeloTabla.getRowCount(); fila++) {
-            if (((Number) modeloTabla.getValueAt(fila, 0)).intValue() == idRefaccion) {
-                tabla.setRowSelectionInterval(fila, fila);
-                tabla.scrollRectToVisible(tabla.getCellRect(fila, 0, true));
-                return;
-            }
         }
     }
 

@@ -6,10 +6,10 @@ import com.servitech.modelo.Cliente;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -166,13 +166,13 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         btnGenerar.setAlignmentX(Component.LEFT_ALIGNMENT);
         btnGenerar.addActionListener(e -> generarOrden());
 
-        JButton btnCancelar = new com.servitech.util.BotonRedondeado("Cancelar");
-        btnCancelar.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnCancelar.addActionListener(e -> limpiar());
+        JButton btnLimpiar = new com.servitech.util.BotonRedondeado("Limpiar");
+        btnLimpiar.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnLimpiar.addActionListener(e -> limpiar());
 
         derecha.add(btnGenerar);
         derecha.add(Box.createVerticalStrut(6));
-        derecha.add(btnCancelar);
+        derecha.add(btnLimpiar);
 
         add(derecha, BorderLayout.EAST);
     }
@@ -258,7 +258,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             ordenController.crearOrden(orden);
             lblTituloFolio.setText("Folio generado:");
             lblFolioGenerado.setText(orden.getFolio());
-            lblFechaRecepcion.setText(Formato.fechaHora(orden.getFechaIngreso())); // <-- Sincroniza la hora exacta guardada en BD
+            lblFechaRecepcion.setText(Formato.fechaHora(orden.getFechaIngreso()));
             btnGenerar.setEnabled(false);
             EventosSistema.notificar(Tema.ORDENES);
 
@@ -271,6 +271,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
                     + "Fecha de recepcion: " + Formato.fechaHora(orden.getFechaIngreso()) + "\n"
                     + "Cuota de revision si se rechaza: " + Formato.moneda(orden.getCuotaRevision());
             JOptionPane.showMessageDialog(this, comprobante, "Orden registrada", JOptionPane.INFORMATION_MESSAGE);
+            limpiar();
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -291,13 +292,22 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
     }
 
     private void limpiar() {
+        txtBuscarCliente.setText("");
+        comboClientes.setSelectedIndex(-1);
+        cargarClientes(null);
+        if (comboClientes.getItemCount() > 0) {
+            comboClientes.setSelectedIndex(0);
+        }
+        if (comboTipoEquipo.getItemCount() > 0) {
+            comboTipoEquipo.setSelectedIndex(0);
+        }
         txtMarcaModelo.setText("");
         txtNumeroSerie.setText("");
         txtFalla.setText("");
         chkConCargador.setSelected(false);
         chkPantallaRayada.setSelected(false);
         chkSinBateria.setSelected(false);
-        lblFechaRecepcion.setText(Formato.fechaHora(java.time.LocalDateTime.now())); // <-- Refresca el reloj para la siguiente orden
+        lblFechaRecepcion.setText(Formato.fechaHora(java.time.LocalDateTime.now()));
         txtCuotaRevision.setText("150.00");
         btnGenerar.setEnabled(true);
         mostrarProximoFolio();

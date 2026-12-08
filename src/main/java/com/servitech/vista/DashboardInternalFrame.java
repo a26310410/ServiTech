@@ -56,6 +56,7 @@ public class DashboardInternalFrame extends JInternalFrame {
             }
         });
 
+        cargarDatos();
         EventosSistema.suscribir(this, this::cargarDatos, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }
 

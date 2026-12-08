@@ -151,13 +151,14 @@ public class OrdenController {
     public void cobrarYEntregar(OrdenServicio orden, String metodoPago, double totalConfirmado) throws SQLException {
         if (orden == null || orden.getIdOrden() <= 0) throw new IllegalArgumentException("Selecciona una orden registrada.");
         if (metodoPago == null || !List.of("Efectivo", "Tarjeta", "Transferencia").contains(metodoPago)) throw new IllegalArgumentException("Selecciona un metodo de pago valido.");
-        if ("Entregado".equals(orden.getEstado())) throw new IllegalStateException("La orden ya fue entregada.");
+        if ("Entregado".equalsIgnoreCase(orden.getEstado())) throw new IllegalStateException("La orden ya fue entregada.");
         if (!"Listo".equalsIgnoreCase(orden.getEstado()) && !"Rechazado".equalsIgnoreCase(orden.getEstado())) {
             throw new IllegalStateException("La orden debe estar lista o rechazada antes de cobrar y entregar el equipo.");
         }
         OrdenServicio entrega = new OrdenServicio();
         entrega.setIdOrden(orden.getIdOrden());
         entrega.setEstado(orden.getEstado());
+        entrega.setCuotaRevision(orden.getCuotaRevision());
         entrega.setCostoTotal(orden.getCostoTotal());
         entrega.setCostoManoObra(orden.getCostoManoObra());
         entrega.setDetalles(listarDetalles(orden.getIdOrden()));

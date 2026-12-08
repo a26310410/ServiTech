@@ -5,11 +5,11 @@ import com.servitech.modelo.HistorialEstado;
 import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.GeneradorReportePDF;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
@@ -28,6 +28,14 @@ import javax.swing.table.DefaultTableModel;
  * el ultimo cambio de estado y se imprime la orden en PDF una vez entregada.
  */
 public class ConsultaOrdenInternalFrame extends JInternalFrame {
+
+    private static final Color COLOR_AUTORIZAR = new Color(0x27AE60);
+    private static final Color COLOR_RECHAZAR = new Color(0xE05252);
+    private static final Color COLOR_IMPRIMIR = new Color(0x1B3A6B);
+    private static final Color COLOR_DESHACER_FONDO = Color.WHITE;
+    private static final Color COLOR_DESHACER_TEXTO = new Color(0x1B3A6B);
+    private static final Color COLOR_DESHABILITADO_FONDO = new Color(0xDCE4EE);
+    private static final Color COLOR_DESHABILITADO_TEXTO = new Color(0x7B8A9E);
 
     private final OrdenController ordenController = new OrdenController();
     private final PilaHistorialEstados pilaHistorial = new PilaHistorialEstados();
@@ -80,13 +88,14 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
     }
 
     private void construirInterfaz() {
-        setSize(800, 615);
+        setSize(880, 650);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         FiltroCampo.aplicar(txtFolio, 20);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
+        // --- Barra superior de busqueda ---
         JPanel panelBusqueda = new JPanel(new BorderLayout(6, 0));
         panelBusqueda.setOpaque(false);
         panelBusqueda.add(new JLabel("N/F de folio:"), BorderLayout.WEST);
@@ -99,13 +108,23 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) buscarOrden();
             }
         });
-        JPanel listado = new JPanel(new BorderLayout(0, 4));
-        listado.setOpaque(false);
-        listado.setBorder(BorderFactory.createTitledBorder("Todas las órdenes"));
+        add(panelBusqueda, BorderLayout.NORTH);
+
+        // --- Cuerpo central en 2 columnas ---
+        JPanel centro = new JPanel(new GridLayout(1, 2, 10, 0));
+        centro.setOpaque(false);
+
+        // Columna izquierda: listado de ordenes + resumen y estado
+        JPanel columnaIzquierda = new JPanel(new BorderLayout(0, 10));
+        columnaIzquierda.setOpaque(false);
+
+        JPanel listado = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(0, 4));
+        listado.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Todas las órdenes")));
         tablaOrdenes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        tablaOrdenes.setRowHeight(26);
+        tablaOrdenes.setRowHeight(28);
         JScrollPane scrollOrdenes = new com.servitech.util.DesplazamientoRedondeado(tablaOrdenes);
-        scrollOrdenes.setPreferredSize(new Dimension(0, 120));
         listado.add(scrollOrdenes, BorderLayout.CENTER);
         listado.add(estadoListado, BorderLayout.SOUTH);
         tablaOrdenes.getSelectionModel().addListSelectionListener(e -> {
@@ -114,79 +133,71 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
             txtFolio.setText((String) tablaOrdenes.getValueAt(fila, 0));
             buscarOrden();
         });
+        columnaIzquierda.add(listado, BorderLayout.CENTER);
 
-        JPanel superior = new JPanel(new BorderLayout(0, 6));
-        superior.setOpaque(false);
-        superior.add(panelBusqueda, BorderLayout.NORTH);
-        superior.add(listado, BorderLayout.CENTER);
-        add(superior, BorderLayout.NORTH);
-
-        JPanel centro = new JPanel();
-        centro.setOpaque(false);
-        centro.setLayout(new BoxLayout(centro, BoxLayout.Y_AXIS));
-
-        JPanel resumen = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new GridLayout(5, 2, 6, 4));
-        resumen.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Resumen de la orden")));
-        resumen.setMaximumSize(new Dimension(Integer.MAX_VALUE, 150));
+        JPanel resumen = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new GridLayout(6, 2, 6, 6));
+        resumen.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Resumen de la orden")));
+        lblEstadoActual.setFont(new Font("SansSerif", Font.BOLD, 14));
+        lblEstadoActual.setForeground(new Color(0x2E6FBA));
+        resumen.add(new JLabel("Estado actual:")); resumen.add(lblEstadoActual);
         resumen.add(new JLabel("Cliente:")); resumen.add(lblCliente);
         resumen.add(new JLabel("Equipo:")); resumen.add(lblEquipo);
         resumen.add(new JLabel("Falla reportada:")); resumen.add(lblFalla);
         resumen.add(new JLabel("Fecha de recepcion:")); resumen.add(lblFechaIngreso);
         resumen.add(new JLabel("Costo estimado / total:")); resumen.add(lblCosto);
-        centro.add(resumen);
-        centro.add(Box.createVerticalStrut(10));
+        columnaIzquierda.add(resumen, BorderLayout.SOUTH);
 
-        JPanel panelEstado = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
-        panelEstado.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Estado actual")));
-        panelEstado.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
-        lblEstadoActual.setFont(new Font("SansSerif", Font.BOLD, 16));
-        lblEstadoActual.setForeground(new Color(0x2E6FBA));
-        panelEstado.add(lblEstadoActual, BorderLayout.CENTER);
-        centro.add(panelEstado);
-        centro.add(Box.createVerticalStrut(10));
+        centro.add(columnaIzquierda);
 
+        // Columna derecha: linea de tiempo amplia
         JPanel panelLinea = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout(0, 8));
-        panelLinea.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10),
-                BorderFactory.createTitledBorder("Linea de tiempo (estructura Pila: el mas reciente arriba)")));
-        panelLinea.add(new com.servitech.util.DesplazamientoRedondeado(listaLinea), BorderLayout.CENTER);
-        btnDeshacer = new com.servitech.util.BotonRedondeado("Deshacer ultimo cambio de estado");
-        btnDeshacer.setEnabled(false);
-        btnDeshacer.addActionListener(e -> deshacerUltimoCambio());
-        panelLinea.add(btnDeshacer, BorderLayout.SOUTH);
-        centro.add(panelLinea);
+        panelLinea.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Linea de tiempo (Pila: mas reciente arriba)")));
+        listaLinea.setFixedCellHeight(30);
+        listaLinea.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        listaLinea.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        JScrollPane scrollLinea = new com.servitech.util.DesplazamientoRedondeado(listaLinea);
+        panelLinea.add(scrollLinea, BorderLayout.CENTER);
 
+        btnDeshacer = new com.servitech.util.BotonRedondeado("Deshacer ultimo cambio de estado");
+        btnDeshacer.setFont(new Font("SansSerif", Font.BOLD, 12));
+        btnDeshacer.addActionListener(e -> deshacerUltimoCambio());
+        setBotonEstado(btnDeshacer, false, COLOR_DESHACER_FONDO, COLOR_DESHACER_TEXTO);
+        panelLinea.add(btnDeshacer, BorderLayout.SOUTH);
+
+        centro.add(panelLinea);
         add(centro, BorderLayout.CENTER);
 
+        // --- Barra inferior de acciones ---
         JPanel panelAutorizacion = new com.servitech.util.PanelRedondeado(new Color(0xEEF3F9), 18, new BorderLayout());
-        panelAutorizacion.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10), BorderFactory.createTitledBorder("Acciones de la orden")));
+        panelAutorizacion.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createEmptyBorder(8, 10, 10, 10),
+                BorderFactory.createTitledBorder("Acciones de la orden")));
 
         btnAutorizar = new com.servitech.util.BotonRedondeado("Autorizar reparacion");
-        btnAutorizar.setBackground(new Color(0x27AE60));
-        btnAutorizar.setForeground(Color.WHITE);
         btnAutorizar.setOpaque(true);
         btnAutorizar.setBorderPainted(false);
         btnAutorizar.setFont(new Font("SansSerif", Font.BOLD, 13));
-        btnAutorizar.setEnabled(false);
         btnAutorizar.addActionListener(e -> autorizarORechazar(true));
+        setBotonEstado(btnAutorizar, false, COLOR_AUTORIZAR, Color.WHITE);
 
         btnRechazar = new com.servitech.util.BotonRedondeado("Rechazar (cobrar cuota)");
-        btnRechazar.setBackground(new Color(0xE05252));
-        btnRechazar.setForeground(Color.WHITE);
         btnRechazar.setOpaque(true);
         btnRechazar.setBorderPainted(false);
         btnRechazar.setFont(new Font("SansSerif", Font.BOLD, 13));
-        btnRechazar.setEnabled(false);
         btnRechazar.addActionListener(e -> autorizarORechazar(false));
+        setBotonEstado(btnRechazar, false, COLOR_RECHAZAR, Color.WHITE);
 
         btnImprimirOrden = new com.servitech.util.BotonRedondeado("Imprimir orden (PDF)");
-        btnImprimirOrden.setBackground(new Color(0x1B3A6B));
-        btnImprimirOrden.setForeground(Color.WHITE);
         btnImprimirOrden.setOpaque(true);
         btnImprimirOrden.setBorderPainted(false);
         btnImprimirOrden.setFont(new Font("SansSerif", Font.BOLD, 13));
-        btnImprimirOrden.setEnabled(false);
         btnImprimirOrden.setToolTipText("Disponible cuando la orden esté en estado Entregado");
         btnImprimirOrden.addActionListener(e -> imprimirOrdenPDF());
+        setBotonEstado(btnImprimirOrden, false, COLOR_IMPRIMIR, Color.WHITE);
 
         JPanel botonesAutorizacion = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 6));
         botonesAutorizacion.setOpaque(false);
@@ -195,6 +206,12 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         botonesAutorizacion.add(btnImprimirOrden);
         panelAutorizacion.add(botonesAutorizacion, BorderLayout.CENTER);
         add(panelAutorizacion, BorderLayout.SOUTH);
+    }
+
+    private void setBotonEstado(JButton boton, boolean habilitado, Color fondoActivo, Color textoActivo) {
+        boton.setEnabled(habilitado);
+        boton.setBackground(habilitado ? fondoActivo : COLOR_DESHABILITADO_FONDO);
+        boton.setForeground(habilitado ? textoActivo : COLOR_DESHABILITADO_TEXTO);
     }
 
     private void cargarListado() {
@@ -269,10 +286,10 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         lblEstadoActual.setText("-");
         lblCosto.setText("-");
         modeloLinea.clear();
-        btnAutorizar.setEnabled(false);
-        btnRechazar.setEnabled(false);
-        btnImprimirOrden.setEnabled(false);
-        btnDeshacer.setEnabled(false);
+        setBotonEstado(btnAutorizar, false, COLOR_AUTORIZAR, Color.WHITE);
+        setBotonEstado(btnRechazar, false, COLOR_RECHAZAR, Color.WHITE);
+        setBotonEstado(btnImprimirOrden, false, COLOR_IMPRIMIR, Color.WHITE);
+        setBotonEstado(btnDeshacer, false, COLOR_DESHACER_FONDO, COLOR_DESHACER_TEXTO);
     }
 
     /** Recarga en vivo los datos de la orden consultada cuando otra ventana modifica ordenes. */
@@ -297,7 +314,7 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         if (ordenActual.getCostoTotal() > 0) {
             lblCosto.setText(Formato.moneda(ordenActual.getCostoTotal()));
         } else if (ordenActual.getCostoManoObra() > 0) {
-            lblCosto.setText(Formato.moneda(ordenActual.getCostoManoObra()) + " (estimado, falta cobro final)");
+            lblCosto.setText(Formato.moneda(ordenActual.getCostoManoObra()) + " (estimado)");
         } else {
             lblCosto.setText("Aún no enviada a diagnóstico");
         }
@@ -325,10 +342,10 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
                 || "Esperando pieza".equalsIgnoreCase(estado);
         boolean yaEntregada = "Entregado".equalsIgnoreCase(estado);
 
-        btnAutorizar.setEnabled(pendienteAutorizacion);
-        btnRechazar.setEnabled(pendienteAutorizacion);
-        btnImprimirOrden.setEnabled(yaEntregada);
-        btnDeshacer.setEnabled(pilaHistorial.tamanio() >= 2);
+        setBotonEstado(btnAutorizar, pendienteAutorizacion, COLOR_AUTORIZAR, Color.WHITE);
+        setBotonEstado(btnRechazar, pendienteAutorizacion, COLOR_RECHAZAR, Color.WHITE);
+        setBotonEstado(btnImprimirOrden, yaEntregada, COLOR_IMPRIMIR, Color.WHITE);
+        setBotonEstado(btnDeshacer, pilaHistorial.tamanio() >= 2, COLOR_DESHACER_FONDO, COLOR_DESHACER_TEXTO);
 
         String avisoAutorizacion = "Recibido".equalsIgnoreCase(estado)
                 ? "Disponible una vez que el equipo pase a diagnóstico"

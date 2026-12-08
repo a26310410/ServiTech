@@ -2,14 +2,14 @@ package com.servitech.vista;
 
 import com.servitech.controlador.OrdenController;
 import com.servitech.modelo.DetalleOrden;
-import com.servitech.modelo.OrdenServicio;
 import com.servitech.modelo.HistorialEstado;
+import com.servitech.modelo.OrdenServicio;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
@@ -136,10 +136,17 @@ public class CobroInternalFrame extends JInternalFrame {
         btnRegistrar.setOpaque(true);
         btnRegistrar.setBorderPainted(false);
         btnRegistrar.setFont(new Font("SansSerif", Font.BOLD, 13));
-        btnRegistrar.setEnabled(false);
         btnRegistrar.addActionListener(e -> registrarPago());
+        setPagoHabilitado(false);
         add(btnRegistrar, BorderLayout.SOUTH);
         add(derecha, BorderLayout.EAST);
+    }
+
+    private void setPagoHabilitado(boolean habilitado) {
+        btnRegistrar.setEnabled(habilitado);
+        rbEfectivo.setEnabled(habilitado);
+        rbTarjeta.setEnabled(habilitado);
+        rbTransferencia.setEnabled(habilitado);
     }
 
     private record OpcionOrden(String folio, String etiqueta) {
@@ -190,7 +197,7 @@ public class CobroInternalFrame extends JInternalFrame {
         modeloCostos.setRowCount(0);
         lblTotal.setText("$0.00");
         txtComprobante.setText("");
-        btnRegistrar.setEnabled(false);
+        setPagoHabilitado(false);
     }
 
     private void refrescarOrdenActual() {
@@ -215,7 +222,7 @@ public class CobroInternalFrame extends JInternalFrame {
             lblTotal.setFont(new Font("SansSerif", Font.BOLD, 14));
             lblTotal.setForeground(new Color(0xF2994A));
             lblTotal.setText("Aún no enviada a diagnóstico");
-            btnRegistrar.setEnabled(false);
+            setPagoHabilitado(false);
             if (limpiarComprobante) txtComprobante.setText("");
             return;
         }
@@ -242,18 +249,18 @@ public class CobroInternalFrame extends JInternalFrame {
 
         if (yaPagada) {
             lblTotal.setText(Formato.moneda(total) + " (Pagado)");
-            btnRegistrar.setEnabled(false);
+            setPagoHabilitado(false);
             generarTextoComprobante(ordenActual.getMetodoPago() != null ? ordenActual.getMetodoPago() : "Registrado");
         } else if (listaParaCobro || rechazada) {
             lblTotal.setText(Formato.moneda(total));
-            btnRegistrar.setEnabled(true);
+            setPagoHabilitado(true);
             if (limpiarComprobante) txtComprobante.setText("");
         } else {
-            // En diagnostico, Esperando pieza o En reparacion
+            // En diagnostico, Esperando autorizacion, Esperando pieza o En reparacion
             lblTotal.setFont(new Font("SansSerif", Font.BOLD, 13));
             lblTotal.setForeground(new Color(0xF2994A));
             lblTotal.setText(Formato.moneda(total) + " (En proceso: " + estado + ")");
-            btnRegistrar.setEnabled(false);
+            setPagoHabilitado(false);
             if (limpiarComprobante) txtComprobante.setText("");
         }
     }
@@ -271,7 +278,7 @@ public class CobroInternalFrame extends JInternalFrame {
         try {
             ordenController.cobrarYEntregar(ordenActual, metodo, ordenActual.getCostoTotal());
             generarTextoComprobante(metodo);
-            btnRegistrar.setEnabled(false);
+            setPagoHabilitado(false);
             EventosSistema.notificar(Tema.ORDENES);
 
             JOptionPane.showMessageDialog(this, "Pago registrado y equipo marcado como " + ordenActual.getEstado() + ".",

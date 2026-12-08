@@ -129,7 +129,12 @@ public class OrdenServicio {
     }
 
     public double calcularMontoCobro() {
-        if ("Rechazado".equals(estado)) return costoTotal;
+        if ("Rechazado".equalsIgnoreCase(estado)) {
+            if (costoTotal <= 0 && cuotaRevision > 0) {
+                costoTotal = cuotaRevision;
+            }
+            return costoTotal;
+        }
         return calcularCosto();
     }
 

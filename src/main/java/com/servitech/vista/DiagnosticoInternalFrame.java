@@ -11,10 +11,10 @@ import com.servitech.modelo.Usuario;
 import com.servitech.util.ColaEquiposPendientes;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
-import com.servitech.util.FiltroCampo;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -44,12 +44,8 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
     private final JLabel lblTituloOrden = new JLabel("Selecciona una orden");
     private final JTextArea txtDiagnostico = new JTextArea(4, 20);
     private final JTextField txtManoObra = new JTextField();
-    
-    
     private final JComboBox<String> comboEstado = new JComboBox<>(
             new String[]{"En diagnostico", "Esperando autorizacion", "Esperando pieza", "En reparacion", "Listo"});
-    
-    
     private final JComboBox<Refaccion> comboRefacciones = new JComboBox<>();
     private final JTextField txtCantidad = new JTextField("1");
     private final DefaultTableModel modeloRefaccionesAsociadas = new DefaultTableModel(
@@ -57,6 +53,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         @Override public boolean isCellEditable(int r, int c) { return false; }
     };
 
+    private JButton btnAtenderSiguiente;
     private JButton btnAsociar;
     private JButton btnGuardar;
 
@@ -103,7 +100,8 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
 
         JPanel panelCola = new JPanel(new BorderLayout(4, 4));
         panelCola.add(lblContadorCola, BorderLayout.NORTH);
-        JButton btnAtenderSiguiente = new com.servitech.util.BotonRedondeado("Atender siguiente de la cola");
+        btnAtenderSiguiente = new com.servitech.util.BotonRedondeado("Atender siguiente de la cola");
+        btnAtenderSiguiente.setEnabled(false);
         btnAtenderSiguiente.addActionListener(e -> atenderSiguiente());
         JButton btnRefrescarCola = new com.servitech.util.BotonRedondeado("Actualizar cola", Iconos.archivo("refrescar.png"));
         btnRefrescarCola.addActionListener(e -> cargarCola());
@@ -217,8 +215,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         } catch (Exception ex) { tecnicoActual = null; }
     }
 
-    /** Refresca la cola FIFO y el encabezado/refacciones de la orden activa sin borrar lo escrito. */
-   /** Refresca la cola FIFO, el estado y las refacciones de la orden activa sin borrar lo escrito. */
+    /** Refresca la cola FIFO, el estado y las refacciones de la orden activa sin borrar lo escrito. */
     private void sincronizarOrdenesYClientes() {
         cargarCola();
         if (ordenSeleccionada == null) return;
@@ -283,7 +280,9 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
                 modeloPendientes.addRow(new Object[]{o.getFolio(), o.getTipoEquipo() + " " + o.getMarcaModelo(), o.getEstado()});
             }
             lblContadorCola.setText(colaPendientes.tamanio() + " equipo(s) en cola");
+            btnAtenderSiguiente.setEnabled(colaPendientes.tamanio() > 0);
         } catch (Exception ex) {
+            btnAtenderSiguiente.setEnabled(false);
             JOptionPane.showMessageDialog(this, "No se pudo cargar la cola de pendientes:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
@@ -293,6 +292,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
     private void atenderSiguiente() {
         OrdenServicio siguiente = colaPendientes.atenderSiguiente();
         if (siguiente == null) {
+            btnAtenderSiguiente.setEnabled(false);
             JOptionPane.showMessageDialog(this, "No hay equipos pendientes en la cola.",
                     "Cola vacia", JOptionPane.INFORMATION_MESSAGE);
             return;
@@ -319,9 +319,10 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
             modeloPendientes.addRow(new Object[]{o.getFolio(), o.getTipoEquipo() + " " + o.getMarcaModelo(), o.getEstado()});
         }
         lblContadorCola.setText(colaPendientes.tamanio() + " equipo(s) en cola");
+        btnAtenderSiguiente.setEnabled(colaPendientes.tamanio() > 0);
     }
 
- private void cargarOrdenEnFormulario(OrdenServicio orden) {
+    private void cargarOrdenEnFormulario(OrdenServicio orden) {
         this.ordenSeleccionada = orden;
         lblTituloOrden.setText("Diagnostico - Folio " + orden.getFolio() + " - " + orden.getCliente().getNombreCompleto());
         txtDiagnostico.setText(orden.getDiagnosticoTecnico() != null ? orden.getDiagnosticoTecnico() : "");

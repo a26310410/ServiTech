@@ -3,6 +3,7 @@ package com.servitech.datos;
 import com.servitech.modelo.Cliente;
 import com.servitech.modelo.OrdenServicio;
 import java.sql.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -260,11 +261,11 @@ public class OrdenServicioDAO {
                 try (PreparedStatement ps = con.prepareStatement("SELECT estado, costo_mano_obra, costo_total FROM orden_servicio WHERE id_orden=? FOR UPDATE")) {
                     ps.setInt(1, o.getIdOrden());
                     try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next() || "Entregado".equals(rs.getString("estado"))) throw new IllegalStateException("La orden ya fue entregada o no existe.");
+                        if (!rs.next() || "Entregado".equalsIgnoreCase(rs.getString("estado"))) throw new IllegalStateException("La orden ya fue entregada o no existe.");
                         String estadoActual = rs.getString("estado");
-                        if (!estadoActual.equals(estadoEsperado)) throw new IllegalStateException("El estado de la orden cambio. Busca el folio nuevamente.");
+                        if (!estadoActual.equalsIgnoreCase(estadoEsperado)) throw new IllegalStateException("El estado de la orden cambio. Busca el folio nuevamente.");
                         double totalActual = rs.getDouble("costo_total");
-                        if (!"Rechazado".equals(estadoActual)) {
+                        if (!"Rechazado".equalsIgnoreCase(estadoActual)) {
                             totalActual = rs.getDouble("costo_mano_obra");
                             try (PreparedStatement detalles = con.prepareStatement("SELECT COALESCE(SUM(precio_subtotal),0) FROM detalle_orden WHERE id_orden=?")) {
                                 detalles.setInt(1, o.getIdOrden());
@@ -377,11 +378,25 @@ public class OrdenServicioDAO {
     }
 
     public double sumarIngresosDelDia() throws SQLException {
-        String sql = "SELECT COALESCE(SUM(costo_total),0) FROM orden_servicio WHERE DATE(fecha_entrega) = CURDATE()";
+        LocalDate hoy = LocalDate.now();
+        Timestamp inicioDia = Timestamp.valueOf(hoy.atStartOfDay());
+        Timestamp finDia = Timestamp.valueOf(hoy.plusDays(1).atStartOfDay());
+        String sql = "SELECT COALESCE(SUM(o.costo_total), 0) FROM orden_servicio o "
+                + "WHERE (o.estado = 'Entregado' AND o.fecha_entrega >= ? AND o.fecha_entrega < ?) "
+                + "OR (o.estado = 'Rechazado' AND EXISTS ("
+                + "  SELECT 1 FROM historial_estado_orden h "
+                + "  WHERE h.id_orden = o.id_orden AND h.estado = 'Rechazado' "
+                + "  AND h.fecha_cambio >= ? AND h.fecha_cambio < ?"
+                + "))";
         try (Connection con = ConexionBD.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) return rs.getDouble(1);
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setTimestamp(1, inicioDia);
+            ps.setTimestamp(2, finDia);
+            ps.setTimestamp(3, inicioDia);
+            ps.setTimestamp(4, finDia);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getDouble(1);
+            }
         }
         return 0;
     }
