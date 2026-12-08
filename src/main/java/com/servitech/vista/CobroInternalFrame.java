@@ -3,15 +3,20 @@ package com.servitech.vista;
 import com.servitech.controlador.OrdenController;
 import com.servitech.modelo.DetalleOrden;
 import com.servitech.modelo.OrdenServicio;
+import com.servitech.modelo.HistorialEstado;
 import com.servitech.util.EventosSistema;
 import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
+import com.servitech.util.FiltroCampo;
+import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -42,6 +47,16 @@ public class CobroInternalFrame extends JInternalFrame {
         setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
+        txtFolio.getDocument().addDocumentListener(new DocumentListener() {
+            private void invalidarResultado() {
+                ordenActual = null;
+                limpiarResultado();
+            }
+
+            @Override public void insertUpdate(DocumentEvent e) { invalidarResultado(); }
+            @Override public void removeUpdate(DocumentEvent e) { invalidarResultado(); }
+            @Override public void changedUpdate(DocumentEvent e) { invalidarResultado(); }
+        });
 
         EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }
@@ -50,6 +65,7 @@ public class CobroInternalFrame extends JInternalFrame {
         setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        FiltroCampo.aplicar(txtFolio, 20);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
@@ -111,23 +127,30 @@ public class CobroInternalFrame extends JInternalFrame {
 
     private void buscarOrden() {
         String folio = txtFolio.getText().trim().toUpperCase();
+        ordenActual = null;
+        limpiarResultado();
         if (folio.isEmpty()) return;
         try {
             ordenActual = ordenController.buscarPorFolio(folio);
             if (ordenActual == null) {
-                modeloCostos.setRowCount(0);
-                lblTotal.setText("$0.00");
-                txtComprobante.setText("");
-                btnRegistrar.setEnabled(false);
                 JOptionPane.showMessageDialog(this, "No se encontro ninguna orden con ese folio.",
                         "Sin resultados", JOptionPane.WARNING_MESSAGE);
                 return;
             }
             mostrarResumenOrden(true);
         } catch (Exception ex) {
+            ordenActual = null;
+            limpiarResultado();
             JOptionPane.showMessageDialog(this, "Error al buscar la orden:\n" + ex.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void limpiarResultado() {
+        modeloCostos.setRowCount(0);
+        lblTotal.setText("$0.00");
+        txtComprobante.setText("");
+        btnRegistrar.setEnabled(false);
     }
 
     private void refrescarOrdenActual() {
@@ -157,11 +180,11 @@ public class CobroInternalFrame extends JInternalFrame {
             return;
         }
 
-        boolean rechazada = "Rechazado".equalsIgnoreCase(estado);
+        boolean rechazada = ordenFueRechazada();
         boolean entregada = "Entregado".equalsIgnoreCase(estado);
         boolean listaParaCobro = "Listo".equalsIgnoreCase(estado);
 
-        double total = ordenActual.calcularCosto();
+        double total = rechazada ? ordenActual.getCostoTotal() : ordenActual.calcularMontoCobro();
 
         if (rechazada) {
             modeloCostos.addRow(new Object[]{"Cuota de revision", "Presupuesto rechazado", Formato.moneda(ordenActual.getCuotaRevision())});
@@ -206,7 +229,7 @@ public class CobroInternalFrame extends JInternalFrame {
                 "Confirmar entrega", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (resp != JOptionPane.YES_OPTION) return;
         try {
-            ordenController.cobrarYEntregar(ordenActual, metodo);
+            ordenController.cobrarYEntregar(ordenActual, metodo, ordenActual.getCostoTotal());
             generarTextoComprobante(metodo);
             btnRegistrar.setEnabled(false);
             EventosSistema.notificar(Tema.ORDENES);
@@ -220,7 +243,7 @@ public class CobroInternalFrame extends JInternalFrame {
     }
 
     private void generarTextoComprobante(String metodo) {
-        boolean rechazada = "Rechazado".equalsIgnoreCase(ordenActual.getEstado());
+        boolean rechazada = ordenFueRechazada();
         StringBuilder sb = new StringBuilder();
         sb.append("       ServiTech Taller\n");
         sb.append("------------------------------\n");
@@ -241,5 +264,19 @@ public class CobroInternalFrame extends JInternalFrame {
         }
         sb.append("Estado: ").append(ordenActual.getEstado()).append("\n");
         txtComprobante.setText(sb.toString());
+    }
+
+    private boolean ordenFueRechazada() {
+        if (ordenActual == null) return false;
+        if ("Rechazado".equalsIgnoreCase(ordenActual.getEstado())) return true;
+        if (!"Entregado".equalsIgnoreCase(ordenActual.getEstado())) return false;
+        try {
+            PilaHistorialEstados historial = new PilaHistorialEstados();
+            ordenController.cargarHistorial(historial, ordenActual.getIdOrden());
+            for (HistorialEstado cambio : historial.obtenerPila()) {
+                if ("Rechazado".equalsIgnoreCase(cambio.getEstado())) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
     }
 }

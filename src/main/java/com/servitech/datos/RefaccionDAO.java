@@ -34,7 +34,7 @@ public class RefaccionDAO {
             ps.setInt(4, r.getStockActual());
             ps.setInt(5, r.getStockMinimo());
             ps.setInt(6, r.getIdRefaccion());
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro la refaccion para actualizar.");
         }
     }
 
@@ -44,7 +44,7 @@ public class RefaccionDAO {
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, nuevoStock);
             ps.setInt(2, idRefaccion);
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro la refaccion para actualizar el stock.");
         }
     }
 
@@ -53,7 +53,7 @@ public class RefaccionDAO {
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idRefaccion);
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro la refaccion para eliminar.");
         }
     }
 

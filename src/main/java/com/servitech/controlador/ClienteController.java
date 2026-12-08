@@ -2,6 +2,7 @@ package com.servitech.controlador;
 
 import com.servitech.datos.ClienteDAO;
 import com.servitech.modelo.Cliente;
+import com.servitech.util.Validaciones;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -33,11 +34,9 @@ public class ClienteController {
     }
 
     private void validar(Cliente c) {
-        if (c.getNombreCompleto() == null || c.getNombreCompleto().isBlank()) {
-            throw new IllegalArgumentException("El nombre completo es obligatorio.");
-        }
-        if (c.getTelefono() == null || c.getTelefono().isBlank()) {
-            throw new IllegalArgumentException("El telefono es obligatorio.");
-        }
+        if (c == null) throw new IllegalArgumentException("Captura los datos del cliente.");
+        c.setNombreCompleto(Validaciones.nombre(c.getNombreCompleto(), "El nombre", 150));
+        c.setTelefono(Validaciones.telefono(c.getTelefono()));
+        c.setCorreo(Validaciones.correo(c.getCorreo()));
     }
 }

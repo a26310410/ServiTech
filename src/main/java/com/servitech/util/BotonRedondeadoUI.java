@@ -3,6 +3,7 @@ package com.servitech.util;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.FontMetrics;
 import java.awt.RenderingHints;
 import java.awt.Rectangle;
 import javax.swing.AbstractButton;
@@ -10,6 +11,7 @@ import javax.swing.JComponent;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicButtonUI;
+import javax.swing.plaf.basic.BasicGraphicsUtils;
 
 public class BotonRedondeadoUI extends BasicButtonUI {
     public static ComponentUI createUI(JComponent componente) {
@@ -26,6 +28,11 @@ public class BotonRedondeadoUI extends BasicButtonUI {
         if (boton.isContentAreaFilled()) {
             boton.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 14, 8, 14));
             boton.setBorderPainted(true);
+        }
+        // Swing/Nimbus genera iconos desaturados para botones deshabilitados.
+        // Conservamos el icono original; Iconos elige blanco sobre fondos de color.
+        if (boton.getIcon() != null) {
+            boton.setDisabledIcon(boton.getIcon());
         }
     }
 
@@ -47,5 +54,32 @@ public class BotonRedondeadoUI extends BasicButtonUI {
     @Override
     protected void paintFocus(Graphics grafico, AbstractButton boton, Rectangle vista,
             Rectangle texto, Rectangle icono) {
+    }
+
+    @Override
+    protected void paintText(Graphics grafico, javax.swing.JComponent componente,
+            Rectangle texto, String etiqueta) {
+        AbstractButton boton = (AbstractButton) componente;
+        if (!tieneFondoDeColor(boton)) {
+            super.paintText(grafico, componente, texto, etiqueta);
+            return;
+        }
+        Color anterior = grafico.getColor();
+        grafico.setColor(Color.WHITE);
+        FontMetrics metricas = grafico.getFontMetrics(boton.getFont());
+        int desplazamiento = getTextShiftOffset();
+        BasicGraphicsUtils.drawStringUnderlineCharAt(grafico, etiqueta,
+                boton.getDisplayedMnemonicIndex(), texto.x + desplazamiento,
+                texto.y + metricas.getAscent() + desplazamiento);
+        grafico.setColor(anterior);
+    }
+
+    static boolean tieneFondoDeColor(AbstractButton boton) {
+        if (!boton.isContentAreaFilled() || boton.getBackground() == null) return false;
+        Color fondo = boton.getBackground();
+        int max = Math.max(fondo.getRed(), Math.max(fondo.getGreen(), fondo.getBlue()));
+        int min = Math.min(fondo.getRed(), Math.min(fondo.getGreen(), fondo.getBlue()));
+        return max - min > 35 && (0.299 * fondo.getRed() + 0.587 * fondo.getGreen()
+                + 0.114 * fondo.getBlue()) < 205;
     }
 }

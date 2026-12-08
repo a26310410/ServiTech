@@ -15,6 +15,11 @@ import java.awt.RenderingHints;
 /** Punto de entrada de la aplicacion ServiTech Taller. */
 public class App {
     public static void main(String[] args) {
+        configurarInterfaz();
+        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
+    }
+
+    public static void configurarInterfaz() {
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
             javax.swing.Icon iconoOpcion = UIManager.getIcon("RadioButton.icon");
@@ -35,6 +40,14 @@ public class App {
             UIManager.put("defaultFont", new FontUIResource("Segoe UI", java.awt.Font.PLAIN, 13));
             UIManager.put("TextFieldUI", "com.servitech.util.CampoRedondeadoUI");
             UIManager.put("PasswordFieldUI", "com.servitech.util.ContrasenaRedondeadaUI");
+            ColorUIResource fondoSeleccionTexto = new ColorUIResource(0x1B3A6B);
+            ColorUIResource textoSeleccionado = new ColorUIResource(Color.WHITE);
+            for (String tipo : new String[]{"TextField", "PasswordField", "FormattedTextField", "TextArea"}) {
+                UIManager.put(tipo + ".selectionBackground", fondoSeleccionTexto);
+                UIManager.put(tipo + ".selectionForeground", textoSeleccionado);
+                UIManager.put(tipo + "[Selected].textBackground", fondoSeleccionTexto);
+                UIManager.put(tipo + "[Selected].textForeground", textoSeleccionado);
+            }
             UIManager.put("ComboBoxUI", "com.servitech.util.SelectorRedondeadoUI");
             UIManager.put("ButtonUI", "com.servitech.util.BotonRedondeadoUI");
             UIManager.put("OptionPaneUI", "com.servitech.util.DialogoRedondeadoUI");
@@ -70,22 +83,24 @@ public class App {
             }
             Painter<JComponent> seleccionMenu = (g, componente, ancho, alto) -> {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setColor(new Color(0xEEF3F9));
+                // El submenú usa texto e iconos blancos al seleccionarse.
+                // Fondo marino para conservar contraste en hover/selección.
+                g.setColor(new Color(0x1B3A6B));
                 g.fillRoundRect(3, 1, ancho - 6, alto - 2, 10, 10);
             };
             for (String estado : new String[]{"MouseOver", "Selected", "Pressed"}) {
                 UIManager.put("Menu[" + estado + "].backgroundPainter", seleccionMenu);
                 UIManager.put("MenuItem[" + estado + "].backgroundPainter", seleccionMenu);
-                UIManager.put("MenuItem[" + estado + "].textForeground", new ColorUIResource(0x1B3A6B));
+                UIManager.put("MenuItem[" + estado + "].textForeground", new ColorUIResource(Color.WHITE));
             }
-            UIManager.put("MenuItem.selectionForeground", new ColorUIResource(0x1B3A6B));
+            UIManager.put("MenuItem.selectionBackground", new ColorUIResource(0x1B3A6B));
+            UIManager.put("MenuItem.selectionForeground", new ColorUIResource(Color.WHITE));
             UIManager.put("Button.contentMargins", new javax.swing.plaf.InsetsUIResource(8, 14, 8, 14));
             UIManager.put("TextField.contentMargins", new javax.swing.plaf.InsetsUIResource(7, 10, 7, 10));
             UIManager.put("PasswordField.contentMargins", new javax.swing.plaf.InsetsUIResource(7, 10, 7, 10));
         } catch (Exception ignored) {
             // si falla, se usa el Look and Feel por defecto de Swing
         }
-        SwingUtilities.invokeLater(() -> new LoginFrame().setVisible(true));
     }
 
     private static void pintarBoton(Graphics2D g, JComponent componente, int ancho, int alto) {

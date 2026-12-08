@@ -170,6 +170,12 @@ public class RoundedInternalFrameUI extends BasicInternalFrameUI {
         private Control(String tipo, boolean cerrar, Runnable accion) {
 
             this.cerrar = cerrar;
+            String nombreAccesible = switch (tipo) {
+                case "minimizar" -> "minimizar";
+                case "maximizar" -> "maximizar";
+                default -> "cerrar";
+            };
+            getAccessibleContext().setAccessibleName(nombreAccesible);
 
             setPreferredSize(new Dimension(28, 28));
             setBorderPainted(false);

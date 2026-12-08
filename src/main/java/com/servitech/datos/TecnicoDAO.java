@@ -32,7 +32,7 @@ public class TecnicoDAO {
             ps.setString(3, t.getTelefono());
             ps.setString(4, t.getUsuarioApp());
             ps.setInt(5, t.getIdTecnico());
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro el tecnico para actualizar.");
         }
     }
 
@@ -41,7 +41,7 @@ public class TecnicoDAO {
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idTecnico);
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro el tecnico para eliminar.");
         }
     }
 

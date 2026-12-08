@@ -32,7 +32,7 @@ public class ClienteDAO {
             ps.setString(2, c.getTelefono());
             ps.setString(3, c.getCorreo());
             ps.setInt(4, c.getIdCliente());
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro el cliente para actualizar.");
         }
     }
 
@@ -41,7 +41,7 @@ public class ClienteDAO {
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idCliente);
-            ps.executeUpdate();
+            if (ps.executeUpdate() == 0) throw new SQLException("No se encontro el cliente para eliminar.");
         }
     }
 

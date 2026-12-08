@@ -2,6 +2,7 @@ package com.servitech.controlador;
 
 import com.servitech.datos.RefaccionDAO;
 import com.servitech.modelo.Refaccion;
+import com.servitech.util.Validaciones;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -32,14 +33,13 @@ public class RefaccionController {
     }
 
     private void validar(Refaccion r) {
-        if (r.getNombre() == null || r.getNombre().isBlank()) {
-            throw new IllegalArgumentException("El nombre de la refaccion es obligatorio.");
-        }
-        if (r.getPrecioVenta() < 0) {
-            throw new IllegalArgumentException("El precio no puede ser negativo.");
-        }
-        if (r.getStockActual() < 0 || r.getStockMinimo() < 0) {
-            throw new IllegalArgumentException("El stock no puede ser negativo.");
+        if (r == null) throw new IllegalArgumentException("Captura los datos de la refaccion.");
+        r.setCodigo(Validaciones.codigoRefaccion(r.getCodigo()));
+        r.setNombre(Validaciones.textoObligatorio(r.getNombre(), "El nombre de la refaccion", 100));
+        Validaciones.monto(r.getPrecioVenta(), "El precio");
+        if (r.getStockActual() < 0 || r.getStockMinimo() < 0
+                || r.getStockActual() > 1_000_000 || r.getStockMinimo() > 1_000_000) {
+            throw new IllegalArgumentException("El stock debe estar entre 0 y 1,000,000 unidades.");
         }
     }
 }

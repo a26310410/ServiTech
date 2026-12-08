@@ -258,6 +258,7 @@ public class MainFrame extends JFrame {
         JInternalFrame existente = ventanasAbiertas.get(clave);
         if (existente != null && !existente.isClosed()) {
             enfocarVentana(existente);
+            if ("dashboard".equals(clave)) maximizarPanelPrincipal(existente);
             return;
         }
 
@@ -285,6 +286,19 @@ public class MainFrame extends JFrame {
         nueva.setLocation(x, y);
         nueva.setVisible(true);
         enfocarVentana(nueva);
+        if ("dashboard".equals(clave)) maximizarPanelPrincipal(nueva);
+    }
+
+    private void maximizarPanelPrincipal(JInternalFrame ventana) {
+        SwingUtilities.invokeLater(() -> {
+            if (ventana.isClosed()) return;
+            try {
+                ventana.setMaximum(true);
+            } catch (java.beans.PropertyVetoException ignored) { }
+            ventana.revalidate();
+            ventana.repaint();
+            if (ventana instanceof DashboardInternalFrame panel) panel.cargarDatos();
+        });
     }
 
     public Usuario getUsuarioActual() {

@@ -12,6 +12,8 @@ import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
 import com.servitech.util.PanelRedondeado;
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -44,8 +46,15 @@ public class DashboardInternalFrame extends JInternalFrame {
         super("Panel principal", true, true, true, true);
         setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz(usuario);
-        cargarDatos();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this, new Color(0xEEF3F9));
+
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                revalidate();
+                repaint();
+            }
+        });
 
         EventosSistema.suscribir(this, this::cargarDatos, Tema.ORDENES, Tema.INVENTARIO, Tema.CLIENTES);
     }

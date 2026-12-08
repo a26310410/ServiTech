@@ -23,7 +23,7 @@ public class HistorialEstadoDAO {
     /** Devuelve el historial en orden cronologico ascendente, listo para apilarse en la Pila. */
     public List<HistorialEstado> listarPorOrden(int idOrden) throws SQLException {
         List<HistorialEstado> lista = new ArrayList<>();
-        String sql = "SELECT * FROM historial_estado_orden WHERE id_orden=? ORDER BY fecha_cambio ASC";
+        String sql = "SELECT * FROM historial_estado_orden WHERE id_orden=? ORDER BY fecha_cambio ASC, id_historial ASC";
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idOrden);
@@ -43,7 +43,7 @@ public class HistorialEstadoDAO {
 
     /** Elimina el ultimo cambio registrado (usado por "deshacer" al desapilar). */
     public void eliminarUltimo(int idOrden) throws SQLException {
-        String sql = "DELETE FROM historial_estado_orden WHERE id_orden=? ORDER BY fecha_cambio DESC LIMIT 1";
+        String sql = "DELETE FROM historial_estado_orden WHERE id_orden=? ORDER BY fecha_cambio DESC, id_historial DESC LIMIT 1";
         try (Connection con = ConexionBD.obtenerConexion();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setInt(1, idOrden);

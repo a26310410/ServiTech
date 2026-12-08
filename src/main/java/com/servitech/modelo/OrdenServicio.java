@@ -1,6 +1,5 @@
 package com.servitech.modelo;
 
-import com.servitech.datos.HistorialEstadoDAO;
 import com.servitech.datos.OrdenServicioDAO;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -18,6 +17,7 @@ public class OrdenServicio {
     private LocalDateTime fechaIngreso;
     private String estado;
     private double costoTotal;
+    private double cuotaRevision = 150.0;
 
     private int idCliente;
     private Cliente cliente;
@@ -30,11 +30,6 @@ public class OrdenServicio {
     private double costoManoObra;
     private String metodoPago;
     private LocalDateTime fechaEntrega;
-
-    private double cuotaRevision = 150.00;
-
-    public double getCuotaRevision() { return cuotaRevision; }
-    public void setCuotaRevision(double cuotaRevision) { this.cuotaRevision = cuotaRevision; }
 
     private final List<DetalleOrden> detalles = new ArrayList<>();
 
@@ -57,6 +52,9 @@ public class OrdenServicio {
 
     public double getCostoTotal() { return costoTotal; }
     public void setCostoTotal(double costoTotal) { this.costoTotal = costoTotal; }
+
+    public double getCuotaRevision() { return cuotaRevision; }
+    public void setCuotaRevision(double cuotaRevision) { this.cuotaRevision = cuotaRevision; }
 
     public int getIdCliente() { return idCliente; }
     public void setIdCliente(int idCliente) { this.idCliente = idCliente; }
@@ -98,6 +96,7 @@ public class OrdenServicio {
 
     /** Reemplaza la lista de detalles en memoria (por ejemplo, tras recargarlos desde la BD). */
     public void setDetalles(List<DetalleOrden> nuevosDetalles) {
+        if (nuevosDetalles == detalles) return;
         detalles.clear();
         if (nuevosDetalles != null) detalles.addAll(nuevosDetalles);
     }
@@ -108,9 +107,8 @@ public class OrdenServicio {
      * historial de estados).
      */
     public void cambiarEstado(String nuevoEstado) throws SQLException {
+        this.costoTotal = new OrdenServicioDAO().cambiarEstadoConHistorial(this.idOrden, this.estado, nuevoEstado, LocalDateTime.now());
         this.estado = nuevoEstado;
-        new OrdenServicioDAO().actualizarEstado(this);
-        new HistorialEstadoDAO().insertar(this.idOrden, nuevoEstado, LocalDateTime.now());
     }
 
     /**
@@ -124,10 +122,15 @@ public class OrdenServicio {
         }
         double total = costoManoObra;
         for (DetalleOrden d : detalles) {
-            total += d.calcularSubtotal();
+            total += d.getIdDetalle() > 0 ? d.getPrecioSubtotal() : d.calcularSubtotal();
         }
         this.costoTotal = total;
         return total;
+    }
+
+    public double calcularMontoCobro() {
+        if ("Rechazado".equals(estado)) return costoTotal;
+        return calcularCosto();
     }
 
     @Override

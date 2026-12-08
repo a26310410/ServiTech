@@ -21,6 +21,11 @@ al Diseño de proyecto entregados en parciales anteriores.
 
 ## 2. Configurar la base de datos
 
+Al consultar por primera vez una base creada con una versión anterior, la
+aplicación agrega la columna `cuota_revision` a `orden_servicio` sin borrar
+registros. Las órdenes existentes conservan una cuota inicial de 150.00; el
+usuario de MySQL necesita permiso `ALTER` para esa actualización inicial.
+
 1. Abre tu cliente de MySQL (Workbench, phpMyAdmin, consola, etc.)
 2. Ejecuta completo el script `sql/servitech_taller.sql`. Esto crea la base
    `servitech_taller`, sus 7 tablas y datos de ejemplo (clientes, técnicos,

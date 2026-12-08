@@ -14,6 +14,7 @@ import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
+import com.servitech.util.FiltroCampo;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -81,6 +82,10 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
         setSize(740, 470);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        FiltroCampo.aplicar(txtDiagnostico, 4000);
+        // Deja que el guardado pueda explicar valores pegados incorrectos.
+        FiltroCampo.aplicar(txtManoObra, 50);
+        FiltroCampo.aplicar(txtCantidad, 7);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
@@ -209,12 +214,7 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
             if (usuarioActual.getIdTecnico() != null) {
                 tecnicoActual = new TecnicoDAO().buscarPorId(usuarioActual.getIdTecnico());
             }
-            if (tecnicoActual == null) {
-                tecnicoActual = new Tecnico(0, usuarioActual.getNombreMostrar(), "General", "", usuarioActual.getNombreUsuario());
-            }
-        } catch (Exception ex) {
-            tecnicoActual = new Tecnico(0, usuarioActual.getNombreMostrar(), "General", "", usuarioActual.getNombreUsuario());
-        }
+        } catch (Exception ex) { tecnicoActual = null; }
     }
 
     /** Refresca la cola FIFO y el encabezado/refacciones de la orden activa sin borrar lo escrito. */
@@ -373,6 +373,11 @@ public class DiagnosticoInternalFrame extends JInternalFrame {
     private void guardarDiagnostico() {
         if (ordenSeleccionada == null) {
             JOptionPane.showMessageDialog(this, "Primero selecciona una orden.", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (tecnicoActual == null) {
+            JOptionPane.showMessageDialog(this, "Inicia sesion con una cuenta de tecnico para guardar el diagnostico.",
+                    "Aviso", JOptionPane.WARNING_MESSAGE);
             return;
         }
         try {

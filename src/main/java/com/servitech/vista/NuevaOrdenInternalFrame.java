@@ -9,6 +9,7 @@ import com.servitech.util.EventosSistema.Tema;
 import com.servitech.util.Formato;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
+import com.servitech.util.FiltroCampo;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.List;
@@ -40,6 +41,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
     private final JLabel lblFolioGenerado = new JLabel("(se genera al guardar)");
     private final JLabel lblFechaRecepcion = new JLabel(Formato.fechaHora(java.time.LocalDateTime.now()));
     private final JTextField txtCuotaRevision = new JTextField("150.00");
+    private JButton btnGenerar;
 
     public NuevaOrdenInternalFrame(MainFrame main) {
         super("Nueva orden de servicio", true, true, true, true);
@@ -55,6 +57,10 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         setSize(680, 450);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        FiltroCampo.aplicar(txtMarcaModelo, 100);
+        FiltroCampo.aplicar(txtNumeroSerie, 50);
+        FiltroCampo.aplicar(txtFalla, 255);
+        FiltroCampo.aplicar(txtCuotaRevision, 11);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
@@ -149,7 +155,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         derecha.add(campoCuota);
         derecha.add(Box.createVerticalStrut(16));
 
-        JButton btnGenerar = new com.servitech.util.BotonRedondeado("<html>Generar folio y<br>comprobante</html>", Iconos.archivo("guardar.png"));
+        btnGenerar = new com.servitech.util.BotonRedondeado("<html>Generar folio y<br>comprobante</html>", Iconos.archivo("guardar.png"));
         btnGenerar.setBackground(new Color(0x27AE60));
         btnGenerar.setForeground(Color.WHITE);
         btnGenerar.setOpaque(true);
@@ -235,14 +241,14 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             orden.setCondicionesIniciales(condiciones.toString());
             try {
                 double cuota = Double.parseDouble(txtCuotaRevision.getText().trim());
-                if (cuota < 0) {
-                    JOptionPane.showMessageDialog(this, "El costo de revisión no puede ser negativo.",
+                if (!Double.isFinite(cuota) || cuota < 0 || cuota > com.servitech.util.Validaciones.MONTO_MAXIMO) {
+                    JOptionPane.showMessageDialog(this, "La cuota de revision debe ser un monto valido entre 0 y 99,999,999.99.",
                             "Datos inválidos", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
                 orden.setCuotaRevision(cuota);
             } catch (NumberFormatException ex) {
-                JOptionPane.showMessageDialog(this, "El costo de revisión debe ser un número válido.",
+                JOptionPane.showMessageDialog(this, "La cuota de revision debe ser un numero valido.",
                         "Datos inválidos", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -250,11 +256,18 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
             ordenController.crearOrden(orden);
             lblFolioGenerado.setText(orden.getFolio());
             lblFechaRecepcion.setText(Formato.fechaHora(orden.getFechaIngreso())); // <-- Sincroniza la hora exacta guardada en BD
+            btnGenerar.setEnabled(false);
             EventosSistema.notificar(Tema.ORDENES);
 
-            JOptionPane.showMessageDialog(this,
-                    "Orden creada con folio " + orden.getFolio() + ".\nSe genero el comprobante de ingreso para el cliente.",
-                    "Orden registrada", JOptionPane.INFORMATION_MESSAGE);
+            String comprobante = "ServiTech Taller - Comprobante de ingreso\n\n"
+                    + "Folio: " + orden.getFolio() + "\n"
+                    + "Cliente: " + cliente.getNombreCompleto() + "\n"
+                    + "Equipo: " + orden.getTipoEquipo() + " " + orden.getMarcaModelo() + "\n"
+                    + "Falla reportada: " + orden.getFallaReportada() + "\n"
+                    + "Condiciones iniciales: " + orden.getCondicionesIniciales() + "\n"
+                    + "Fecha de recepcion: " + Formato.fechaHora(orden.getFechaIngreso()) + "\n"
+                    + "Cuota de revision si se rechaza: " + Formato.moneda(orden.getCuotaRevision());
+            JOptionPane.showMessageDialog(this, comprobante, "Orden registrada", JOptionPane.INFORMATION_MESSAGE);
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Datos invalidos", JOptionPane.WARNING_MESSAGE);
         } catch (Exception ex) {
@@ -272,5 +285,7 @@ public class NuevaOrdenInternalFrame extends JInternalFrame {
         chkSinBateria.setSelected(false);
         lblFolioGenerado.setText("(se genera al guardar)");
         lblFechaRecepcion.setText(Formato.fechaHora(java.time.LocalDateTime.now())); // <-- Refresca el reloj para la siguiente orden
+        txtCuotaRevision.setText("150.00");
+        btnGenerar.setEnabled(true);
     }
 }

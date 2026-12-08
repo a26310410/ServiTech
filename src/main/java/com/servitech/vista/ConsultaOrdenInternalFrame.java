@@ -9,12 +9,15 @@ import com.servitech.util.Formato;
 import com.servitech.util.GeneradorReportePDF;
 import com.servitech.util.IconUtil;
 import com.servitech.util.Iconos;
+import com.servitech.util.FiltroCampo;
 import com.servitech.util.PilaHistorialEstados;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.File;
 import java.util.Iterator;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 /**
  * 3.5 Consulta y seguimiento de orden por folio.
@@ -50,6 +53,16 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         setUI(new com.servitech.util.RoundedInternalFrameUI(this));
         construirInterfaz();
         com.servitech.util.RoundedInternalFrameUI.redondearContenido(this);
+        txtFolio.getDocument().addDocumentListener(new DocumentListener() {
+            private void invalidarResultado() {
+                ordenActual = null;
+                limpiarVista();
+            }
+
+            @Override public void insertUpdate(DocumentEvent e) { invalidarResultado(); }
+            @Override public void removeUpdate(DocumentEvent e) { invalidarResultado(); }
+            @Override public void changedUpdate(DocumentEvent e) { invalidarResultado(); }
+        });
 
         EventosSistema.suscribir(this, this::refrescarOrdenActual, Tema.ORDENES, Tema.CLIENTES);
     }
@@ -58,6 +71,7 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
         setSize(680, 460);
         setLayout(new BorderLayout(10, 10));
         ((JPanel) getContentPane()).setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        FiltroCampo.aplicar(txtFolio, 20);
         Image icono = IconUtil.imagen("app_icon_32.png");
         if (icono != null) setFrameIcon(new ImageIcon(icono));
 
@@ -153,6 +167,8 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
 
     private void buscarOrden() {
         String folio = txtFolio.getText().trim().toUpperCase();
+        ordenActual = null;
+        limpiarVista();
         if (folio.isEmpty()) return;
         try {
             ordenActual = ordenController.buscarPorFolio(folio);
@@ -170,6 +186,8 @@ public class ConsultaOrdenInternalFrame extends JInternalFrame {
     }
 
     private void limpiarVista() {
+        ordenActual = null;
+        pilaHistorial.limpiar();
         lblCliente.setText("-");
         lblEquipo.setText("-");
         lblFalla.setText("-");

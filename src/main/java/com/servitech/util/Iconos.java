@@ -9,6 +9,8 @@ import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import javax.swing.Icon;
+import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
 
 public final class Iconos {
     private Iconos() { }
@@ -45,7 +47,11 @@ public final class Iconos {
             g.translate(x, y);
             g.scale(lado / 20.0, lado / 20.0);
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.setColor(color);
+            boolean botonDeColor = componente instanceof AbstractButton boton
+                    && BotonRedondeadoUI.tieneFondoDeColor(boton);
+            boolean seleccionado = componente instanceof JMenuItem item
+                    && (item.getModel().isArmed() || item.getModel().isRollover() || item.getModel().isSelected());
+            g.setColor(seleccionado || botonDeColor ? Color.WHITE : color);
             g.setStroke(new BasicStroke(1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             switch (tipo) {
                 case "app_icon_32" -> {

@@ -13,23 +13,53 @@ public class DetalleOrdenDAO {
     public void insertar(DetalleOrden d) throws SQLException {
         String sql = "INSERT INTO detalle_orden (id_orden, id_refaccion, cantidad, precio_subtotal, mano_de_obra, observaciones) "
                 + "VALUES (?,?,?,?,?,?)";
-        try (Connection con = ConexionBD.obtenerConexion();
-             PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, d.getIdOrden());
-            ps.setInt(2, d.getIdRefaccion());
-            ps.setInt(3, d.getCantidad());
-            ps.setDouble(4, d.getPrecioSubtotal());
-            ps.setDouble(5, d.getManoDeObra());
-            ps.setString(6, d.getObservaciones());
-            ps.executeUpdate();
-            try (ResultSet rs = ps.getGeneratedKeys()) {
-                if (rs.next()) d.setIdDetalle(rs.getInt(1));
+        try (Connection con = ConexionBD.obtenerConexion()) {
+            con.setAutoCommit(false);
+            try {
+                try (PreparedStatement consulta = con.prepareStatement("SELECT estado FROM orden_servicio WHERE id_orden=? FOR UPDATE")) {
+                    consulta.setInt(1, d.getIdOrden());
+                    try (ResultSet rs = consulta.executeQuery()) {
+                        if (!rs.next()) throw new SQLException("No se encontro la orden.");
+                        if ("Entregado".equals(rs.getString(1))) throw new IllegalStateException("No se pueden agregar refacciones a una orden entregada.");
+                    }
+                }
+                int stock;
+                try (PreparedStatement consulta = con.prepareStatement(
+                        "SELECT stock_actual FROM refaccion WHERE id_refaccion=? FOR UPDATE")) {
+                    consulta.setInt(1, d.getIdRefaccion());
+                    try (ResultSet rs = consulta.executeQuery()) {
+                        if (!rs.next()) throw new IllegalStateException("La refaccion ya no existe.");
+                        stock = rs.getInt(1);
+                    }
+                }
+                if (d.getCantidad() <= 0 || d.getCantidad() > stock) {
+                    throw new IllegalStateException("No hay existencias suficientes de la refaccion.");
+                }
+                try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+                    ps.setInt(1, d.getIdOrden());
+                    ps.setInt(2, d.getIdRefaccion());
+                    ps.setInt(3, d.getCantidad());
+                    ps.setDouble(4, d.getPrecioSubtotal());
+                    ps.setDouble(5, d.getManoDeObra());
+                    ps.setString(6, d.getObservaciones());
+                    ps.executeUpdate();
+                    try (ResultSet rs = ps.getGeneratedKeys()) {
+                        if (rs.next()) d.setIdDetalle(rs.getInt(1));
+                    }
+                }
+                try (PreparedStatement actualizar = con.prepareStatement(
+                        "UPDATE refaccion SET stock_actual=? WHERE id_refaccion=?")) {
+                    actualizar.setInt(1, stock - d.getCantidad());
+                    actualizar.setInt(2, d.getIdRefaccion());
+                    actualizar.executeUpdate();
+                }
+                con.commit();
+                if (d.getRefaccion() != null) d.getRefaccion().setStockActual(stock - d.getCantidad());
+            } catch (SQLException | RuntimeException ex) {
+                con.rollback();
+                throw ex;
             }
         }
-        new RefaccionDAO().actualizarStock(
-                d.getIdRefaccion(),
-                Math.max(0, (d.getRefaccion() != null ? d.getRefaccion().getStockActual() : 0) - d.getCantidad())
-        );
     }
 
     public void eliminar(int idDetalle) throws SQLException {

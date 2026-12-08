@@ -3,6 +3,9 @@ package com.servitech.datos;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
 
 /**
  * Clase encargada de abrir conexiones hacia la base de datos MySQL.
@@ -29,6 +32,19 @@ public class ConexionBD {
     private ConexionBD() { }
 
     public static Connection obtenerConexion() throws SQLException {
-        return DriverManager.getConnection(URL, USUARIO, PASSWORD);
+        Properties configuracion = new Properties();
+        String usuario = System.getenv().getOrDefault("SERVITECH_DB_USER", USUARIO);
+        String password = System.getenv().getOrDefault("SERVITECH_DB_PASSWORD", PASSWORD);
+        Path archivo = Path.of(System.getenv().getOrDefault("LOCALAPPDATA", System.getProperty("user.home")), "ServiTech", "db.properties");
+        if (Files.exists(archivo)) {
+            try (java.io.InputStream entrada = Files.newInputStream(archivo)) {
+                configuracion.load(entrada);
+                usuario = configuracion.getProperty("usuario", usuario);
+                password = configuracion.getProperty("contrasena", password);
+            } catch (java.io.IOException ex) {
+                throw new SQLException("No se pudo leer la configuracion de MySQL.", ex);
+            }
+        }
+        return DriverManager.getConnection(System.getProperty("servitech.db.url", URL), usuario, password);
     }
 }
